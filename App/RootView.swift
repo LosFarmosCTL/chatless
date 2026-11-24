@@ -4,7 +4,6 @@ import EmoteRendering
 import Shared
 import SwiftData
 import SwiftUI
-import Twitch
 import TwitchSession
 
 struct RootView: View {
@@ -17,24 +16,22 @@ struct RootView: View {
   @Environment(AuthenticationStore.self) private var auth
   @Environment(TwitchClientStore.self) private var twitchClientStore
 
-  @Environment(TwitchAPIService.self) private var twitchAPI
-
   @Environment(GlobalEventState.self) private var globalEventState
   @Environment(ChannelStore.self) private var channelStore
 
   @Environment(\.modelContext) private var modelContext
   @Query private var channels: [AddedChannel]
 
-  @State private var isRefreshing: Bool = false
+  @State private var isRefreshing = false
 
-  private var channelLogins: [String: String] {
-    Dictionary(channels.map { ($0.id, $0.login) }, uniquingKeysWith: { first, _ in first })
+  private var channelIDs: Set<String> {
+    Set(channels.map(\.id))
   }
 
   var body: some View {
     ContentView(isRefreshing: isRefreshing)
       .task(id: auth.activeAccount) { await handleAuthChange(auth.activeAccount) }
-      .task(id: channelLogins) { channelStore.syncChannels(to: channelLogins) }
+      .task(id: channelIDs) { channelStore.syncChannels(channelIDs) }
       .task(id: scenePhase) {
         emotePlayback.setSceneActive(scenePhase == .active)
         channelStore.setSceneActive(scenePhase == .active)
@@ -75,6 +72,7 @@ struct RootView: View {
 
     if let context = twitchClientStore.context {
       globalEventState.start(context: context)
+      await refreshChannels()
     } else {
       globalEventState.stop()
     }
@@ -91,25 +89,11 @@ struct RootView: View {
   }
 
   private func refreshChannels() async {
-    async let streamRefresh: Void = channelStore.refreshStreamStatus()
-
-    await refreshChannelProfiles()
-    await streamRefresh
-  }
-
-  private func refreshChannelProfiles() async {
-    guard let contextID = twitchClientStore.context?.id else { return }
+    channelStore.syncChannels(channelIDs)
 
     let updater = AddedChannel.Updater(modelContainer: modelContext.container)
-
-    for channelBatch in channels.chunked(into: 100) {
-      guard !Task.isCancelled, twitchClientStore.context?.id == contextID else { return }
-
-      if let users = try? await twitchAPI.request(.getUsers(userIDs: channelBatch.map(\.id))) {
-        guard !Task.isCancelled, twitchClientStore.context?.id == contextID else { return }
-
-        await updater.updateChannels(with: users)
-      }
+    await channelStore.refreshChannels { users in
+      await updater.updateChannels(with: users)
     }
   }
 }

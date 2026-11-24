@@ -28,7 +28,7 @@ private let twitchClient: PackageDescription.Package.Dependency =
   if let twitchClientLocalPath {
     .package(path: twitchClientLocalPath)
   } else {
-    .package(url: twitchClientURL, branch: "main")
+    .package(url: twitchClientURL, from: "1.1.0")
   }
 
 let package = PackageDescription.Package(

@@ -1,5 +1,4 @@
 import Chat
-import MemberwiseInit
 import SwiftUI
 import Twitch
 

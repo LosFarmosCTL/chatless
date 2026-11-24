@@ -5,15 +5,17 @@ extension IncomingChatMessage {
     var fragments: [EmoteSourceFragment] = []
     var cursor = rawText.startIndex
 
-    for emote in twitchEmotes.sorted(by: { $0.range.lowerBound < $1.range.lowerBound }) {
-      guard emote.range.lowerBound >= cursor else { continue }
+    for emote in twitchEmotes {
+      guard let range = emote.range.stringRange(in: rawText), range.lowerBound >= cursor else {
+        continue
+      }
 
-      if cursor < emote.range.lowerBound {
-        fragments.append(.text(String(rawText[cursor..<emote.range.lowerBound])))
+      if cursor < range.lowerBound {
+        fragments.append(.text(String(rawText[cursor..<range.lowerBound])))
       }
 
       fragments.append(.twitchEmote(name: emote.name, id: emote.id))
-      cursor = emote.range.upperBound
+      cursor = range.upperBound
     }
 
     if cursor < rawText.endIndex {

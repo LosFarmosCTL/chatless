@@ -1,12 +1,13 @@
 import Emotes
 import Observation
+import Twitch
 import TwitchSession
 
 @MainActor
 @Observable public final class ChannelState {
   public let channelID: String
 
-  public internal(set) var connectionStatus: ChatConnectionStatus = .idle
+  public internal(set) var connectionStatus: ChatComponentStatus = .idle
   public private(set) var subscriptionStatuses: [ChannelSubscriptionKind: EventSubscriptionStatus] =
     [:]
 

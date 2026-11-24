@@ -132,7 +132,6 @@ let project = Project(
       dependencies: [
         .target(name: "TwitchSession"),
         .target(name: "Auth"),
-        .external(name: "TwitchIRC"),
         .external(name: "Twitch"),
         .target(name: "Emotes"),
         .target(name: "EmoteRendering"),

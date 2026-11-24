@@ -35,7 +35,7 @@ struct ChatlessApp: App {
 
     let twitchClientStore = TwitchClientStore()
     let twitchAPIService = TwitchAPIService(twitchClientStore: twitchClientStore)
-    let channelStore = ChannelStore()
+    let channelStore = ChannelStore(twitchClient: twitchClientStore.client)
     let globalEventState = GlobalEventState()
 
     self._router = State(initialValue: router)

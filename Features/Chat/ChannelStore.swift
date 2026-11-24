@@ -1,18 +1,19 @@
 import Emotes
 import Foundation
 import Observation
+import Twitch
 import TwitchSession
 
 @MainActor
 @Observable public final class ChannelStore {
   private var channels: [String: ChannelState] = [:]
 
-  @ObservationIgnored private var logins: [String: String] = [:]
-  @ObservationIgnored private var channelIDsByLogin: [String: String] = [:]
+  @ObservationIgnored private(set) var savedChannelIDs: Set<String> = []
+  @ObservationIgnored private var resolvedChannels: [String: ChatChannel] = [:]
 
   @ObservationIgnored private(set) var context: TwitchClientStore.Context?
   @ObservationIgnored private let catalogs: EmoteCatalogStore
-  @ObservationIgnored private let chat = IRCChatConnection()
+  @ObservationIgnored private let chat: ChannelChatCoordinator?
   @ObservationIgnored private let events = ChannelEventSubscriptions()
 
   @ObservationIgnored var refreshTokens: [String: UUID] = [:]
@@ -20,35 +21,24 @@ import TwitchSession
   @ObservationIgnored var pendingRefreshes:
     [String: (state: ChannelState, revision: Int, titleOnly: Bool)] = [:]
 
-  var savedChannelIDs: Set<String> {
-    Set(logins.keys)
+  public convenience init(twitchClient: TwitchClient? = nil) {
+    self.init(catalogs: EmoteCatalogStore(), twitchClient: twitchClient)
   }
 
-  public convenience init() {
-    self.init(catalogs: EmoteCatalogStore())
-  }
-
-  public init(catalogs: EmoteCatalogStore) {
+  public init(catalogs: EmoteCatalogStore, twitchClient: TwitchClient? = nil) {
     self.catalogs = catalogs
+    self.chat = twitchClient.map(ChannelChatCoordinator.init(client:))
 
     catalogs.onUpdate = { [weak self] update in
       self?.channels[update.catalog.channelID]?.apply(update)
     }
 
-    chat.onMessage = { [weak self] message in
-      guard let self, let id = channelIDsByLogin[message.channel.lowercased()] else {
-        return
-      }
-
-      channels[id]?.receive(IncomingChatMessage(message: message, channelID: id))
+    chat?.onMessage = { [weak self] message in
+      self?.channels[message.channelID]?.receive(message)
     }
 
-    chat.onStatus = { [weak self] login, status in
-      guard let self, let id = channelIDsByLogin[login] else {
-        return
-      }
-
-      channels[id]?.connectionStatus = status
+    chat?.onStatus = { [weak self] channelID, status in
+      self?.channels[channelID]?.connectionStatus = status
     }
 
     events.onStatus = { [weak self] key, status in
@@ -86,11 +76,12 @@ import TwitchSession
     return state
   }
 
-  public func syncChannels(to channelLogins: [String: String]) {
-    let ids = Set(channelLogins.keys)
+  public func syncChannels(_ ids: Set<String>) {
     let addedIDs = ids.subtracting(savedChannelIDs)
+    savedChannelIDs = ids
 
     for id in Set(channels.keys).subtracting(ids) {
+      resolvedChannels[id] = nil
       refreshTokens[id] = nil
       pendingRefreshes[id] = nil
 
@@ -100,23 +91,36 @@ import TwitchSession
       }
     }
 
-    logins = channelLogins.mapValues { $0.lowercased() }
-    channelIDsByLogin = Dictionary(
-      logins.map { ($0.value, $0.key) },
-      uniquingKeysWith: { first, _ in first }
-    )
-
-    for id in ids {
-      channel(for: id)
+    for id in Set(resolvedChannels.keys).subtracting(ids) {
+      resolvedChannels[id] = nil
     }
+
+    for id in ids { channel(for: id) }
 
     catalogs.syncChannels(ids)
-    chat.setChannels(Set(logins.values))
     events.syncChannels(to: ids, context: context)
+    chat?.sync(to: resolvedChannels)
 
-    for id in addedIDs {
-      scheduleRefresh(for: id)
+    for id in addedIDs { scheduleRefresh(for: id) }
+  }
+
+  public func applyResolvedChannels(_ fresh: [ChatChannel]) {
+    for channel in fresh where savedChannelIDs.contains(channel.id) {
+      resolvedChannels[channel.id] = channel
     }
+
+    chat?.sync(to: resolvedChannels)
+  }
+
+  public func seedChannel(_ channel: Twitch.Channel) {
+    if state(for: channel.id) == nil {
+      let state = self.channel(for: channel.id)
+      state.isLive = channel.isLive
+      state.streamTitle = channel.title
+    }
+
+    resolvedChannels[channel.id] = ChatChannel(id: channel.id, login: channel.login)
+    chat?.sync(to: resolvedChannels)
   }
 
   public func apply(context: TwitchClientStore.Context?) {
@@ -131,16 +135,14 @@ import TwitchSession
 
     self.context = context
 
-    // anonymous chat and its history are independent of authenticated EventSub/Helix.
+    // Anonymous chat and its history are independent of authenticated EventSub/Helix.
     for state in channels.values {
       state.resetSubscriptionStatuses()
     }
 
     events.syncChannels(to: savedChannelIDs, context: context)
 
-    for id in savedChannelIDs {
-      scheduleRefresh(for: id)
-    }
+    for id in savedChannelIDs { scheduleRefresh(for: id) }
   }
 
   public func setSceneActive(_ active: Bool) {
@@ -152,9 +154,21 @@ import TwitchSession
   }
 
   public func retryMessages(in channelID: String) {
-    if let login = logins[channelID] {
-      chat.retry(login)
+    chat?.retry(channelID: channelID)
+  }
+
+  @discardableResult
+  public func sendMessage(
+    _ text: String,
+    in channelID: String,
+    replyTo messageID: String? = nil
+  ) async throws -> ChatSendOutcome {
+    guard let client = context?.client else { throw TwitchAPIService.Error.notAuthenticated }
+    guard let channel = resolvedChannels[channelID] else {
+      return try await client.sendMessage(text, in: .id(channelID), replyTo: messageID)
     }
+
+    return try await client.sendMessage(text, in: channel, replyTo: messageID)
   }
 
   public func retrySubscription(_ kind: ChannelSubscriptionKind, in channelID: String) {

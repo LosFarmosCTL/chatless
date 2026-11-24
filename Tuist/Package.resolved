@@ -1,31 +1,13 @@
 {
-  "originHash" : "ceed42c18f5c694c4dc4dd86d8d00b920d0b11d5eeb551d55e6bc55999cd723b",
+  "originHash" : "8fe901b358c78330318e25f62bf506c64b97a7be8023a59b937b81acf77bff0f",
   "pins" : [
     {
       "identity" : "sdwebimage",
       "kind" : "remoteSourceControl",
-      "location" : "https://github.com/SDWebImage/SDWebImage",
+      "location" : "https://github.com/SDWebImage/SDWebImage.git",
       "state" : {
         "revision" : "2de3a496eaf6df9a1312862adcfd54acd73c39c0",
         "version" : "5.21.7"
-      }
-    },
-    {
-      "identity" : "swift-memberwise-init-macro",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/gohanlon/swift-memberwise-init-macro",
-      "state" : {
-        "revision" : "d0fb82bb6638051524214fb54524bfcd876735a1",
-        "version" : "0.6.0"
-      }
-    },
-    {
-      "identity" : "swift-syntax",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/swiftlang/swift-syntax",
-      "state" : {
-        "revision" : "050f1a346fbbac0ca2cfb15a95274f7bd1cf0ccf",
-        "version" : "604.0.0"
       }
     },
     {
@@ -33,8 +15,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/LosFarmosCTL/swift-twitch-client",
       "state" : {
-        "branch" : "main",
-        "revision" : "134982c9479fb18f072772bf44495704da7e5018"
+        "revision" : "9ee988b0bcf9529963324a363f711088b7253078",
+        "version" : "1.1.0"
       }
     },
     {
@@ -42,8 +24,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/LosFarmosCTL/TwitchIRC",
       "state" : {
-        "revision" : "bb1622e426d7664775e6d2a6383d54a81e62818e",
-        "version" : "2.0.0"
+        "revision" : "59b5bb0ddd75db6fc1bfcfe3b58a42338833f1e2",
+        "version" : "2.1.0"
       }
     }
   ],

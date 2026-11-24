@@ -50,10 +50,10 @@ import Twitch
 
       await MainActor.run { self.state = .connected }
 
-      for try await event in stream {
+      for try await notification in stream {
         guard sessionID == context.id else { return }
         await MainActor.run {
-          self.whispers.append(event)
+          self.whispers.append(notification.event)
           self.unreadWhispers += 1
         }
       }

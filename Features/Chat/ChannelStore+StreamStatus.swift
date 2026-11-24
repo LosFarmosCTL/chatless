@@ -3,14 +3,25 @@ import Shared
 import Twitch
 
 extension ChannelStore {
-  public func seedStreamStatus(channelID: String, isLive: Bool, title: String) {
-    guard state(for: channelID) == nil else {
-      return
+  public func refreshChannels(
+    onUsers: @escaping @Sendable ([Twitch.User]) async -> Void
+  ) async {
+    guard let context else { return }
+
+    async let streamRefresh: Void = refreshStreamStatus()
+
+    for batch in Array(savedChannelIDs).chunked(into: 100) {
+      guard !Task.isCancelled, self.context?.id == context.id else { return }
+
+      if let users = try? await context.client.helix(for: .getUsers(userIDs: batch)).value {
+        guard !Task.isCancelled, self.context?.id == context.id else { return }
+
+        applyResolvedChannels(users.map { ChatChannel(id: $0.id, login: $0.login) })
+        await onUsers(users)
+      }
     }
 
-    let state = channel(for: channelID)
-    state.isLive = isLive
-    state.streamTitle = title
+    await streamRefresh
   }
 
   public func refreshStreamStatus() async {
@@ -89,16 +100,11 @@ extension ChannelStore {
       }
 
       do {
-        let (streams, _) = try await context.client.helix(
-          for: .getStreams(
-            userIDs: snapshots.map { $0.0.channelID },
-            limit: 100
-          )
-        ).value
+        let streams = try await context.client.helix(
+          for: .getStreams(userIDs: snapshots.map { $0.0.channelID }, limit: 100)
+        ).value.streams
 
-        guard !Task.isCancelled, self.context?.id == context.id else {
-          return
-        }
+        guard !Task.isCancelled, self.context?.id == context.id else { return }
 
         let streamsByID = Dictionary(
           streams.map { ($0.userID, $0) },
@@ -106,12 +112,9 @@ extension ChannelStore {
         )
 
         for (state, revision) in snapshots {
-          guard self.state(for: state.channelID) === state,
-            refreshTokens[state.channelID] == token,
-            state.streamRevision == revision
-          else {
-            continue
-          }
+          guard self.state(for: state.channelID) === state else { continue }
+          guard refreshTokens[state.channelID] == token else { continue }
+          guard state.streamRevision == revision else { continue }
 
           let stream = streamsByID[state.channelID]
           applyStreamStatus(

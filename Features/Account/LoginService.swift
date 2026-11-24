@@ -32,9 +32,10 @@ import Twitch
         throw TwitchAuthenticationError.userAccessTokenRequired
       }
 
-      if let user = try await TwitchClient(
+      if let user = try await TwitchClient.helix(
+        for: .getUsers(userIDs: [identity.id]),
         credentials: validatedToken.credentials(accessToken: token)
-      ).helix(for: .getUsers(userIDs: [identity.id])).value.first {
+      ).value.first {
         await auth.activateAccount(
           profile: .init(
             id: user.id,

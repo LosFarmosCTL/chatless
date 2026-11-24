@@ -1,6 +1,6 @@
 import Emotes
 
-struct ChatMessage: Hashable, Identifiable, Sendable {
+struct ChatMessage: Equatable, Identifiable, Sendable {
   let source: IncomingChatMessage
   let content: ParsedEmoteMessage
   let isProvisional: Bool

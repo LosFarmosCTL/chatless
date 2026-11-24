@@ -1,5 +1,6 @@
 import Shared
 import SwiftUI
+import Twitch
 import TwitchSession
 
 public struct ChatView: View {
@@ -14,9 +15,9 @@ public struct ChatView: View {
   public var body: some View {
     ChatFeedView(feed: state.feed)
       .safeAreaInset(edge: .top, spacing: 0) {
-        if state.connectionStatus != .connected {
+        if state.connectionStatus != .ready {
           HStack {
-            Text("State: \(state.connectionStatus)")
+            Text("State: \(state.connectionStatus.statusLabel)")
               .font(.caption)
               .foregroundStyle(.secondary)
 
@@ -36,19 +37,14 @@ public struct ChatView: View {
   }
 }
 
-extension ChatConnectionStatus: CustomLocalizedStringResourceConvertible {
-  public var localizedStringResource: LocalizedStringResource {
+extension ChatComponentStatus {
+  fileprivate var statusLabel: LocalizedStringResource {
     switch self {
-    case .idle:
-      return .init("Idle")
-    case .connecting:
-      return .init("Connecting")
-    case .connected:
-      return .init("Connected")
-    case .reconnecting(let message):
-      return .init("Reconnecting: \(message)")
-    case .failed(let message):
-      return .init("Error: \(message)")
+    case .idle: .init("Idle")
+    case .connecting: .init("Connecting")
+    case .ready: .init("Connected")
+    case .reconnecting: .init("Reconnecting to chat")
+    case .failed(let message), .unavailable(let message): .init("Error: \(message)")
     }
   }
 }

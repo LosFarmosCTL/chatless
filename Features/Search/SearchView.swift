@@ -97,10 +97,7 @@ public struct SearchView: View {
 
       try? modelContext.save()
 
-      channelStore.seedStreamStatus(
-        channelID: channel.id,
-        isLive: channel.isLive,
-        title: channel.title)
+      channelStore.seedChannel(channel)
     }
 
     openChannel(channelID: channel.id)

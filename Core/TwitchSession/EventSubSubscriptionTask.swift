@@ -10,7 +10,7 @@ public final class EventSubSubscriptionTask {
 
   deinit { task?.cancel() }
 
-  public func start<Event: Decodable & Sendable>(
+  public func start<Event: Twitch.Event>(
     client: TwitchClient,
     subscription: EventSubSubscription<Event>,
     onStatus: @escaping @MainActor (EventSubscriptionStatus) -> Void,
@@ -32,7 +32,7 @@ public final class EventSubSubscriptionTask {
     onStatus(.connecting)
   }
 
-  private static func consumeWithRetry<Event: Decodable & Sendable>(
+  private static func consumeWithRetry<Event: Twitch.Event>(
     client: TwitchClient,
     subscription: EventSubSubscription<Event>,
     onStatus: @MainActor (EventSubscriptionStatus) -> Void,
@@ -98,7 +98,7 @@ public final class EventSubSubscriptionTask {
     task = nil
   }
 
-  private static func consume<Event: Decodable & Sendable>(
+  private static func consume<Event: Twitch.Event>(
     client: TwitchClient,
     subscription: EventSubSubscription<Event>,
     onStatus: @MainActor (EventSubscriptionStatus) -> Void,
@@ -108,10 +108,10 @@ public final class EventSubSubscriptionTask {
 
     if !Task.isCancelled { onStatus(.connected) }
 
-    for try await event in stream {
+    for try await notification in stream {
       guard !Task.isCancelled else { return }
 
-      onEvent(event)
+      onEvent(notification.event)
     }
   }
 

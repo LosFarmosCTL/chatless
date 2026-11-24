@@ -1,7 +1,7 @@
 import Foundation
-import TwitchIRC
+import Twitch
 
-public struct IncomingChatMessage: Hashable, Identifiable, Sendable {
+public struct IncomingChatMessage: Equatable, Identifiable, Sendable {
   public let id: String
   public let channelID: String
 
@@ -10,14 +10,13 @@ public struct IncomingChatMessage: Hashable, Identifiable, Sendable {
   public let authorDisplayName: String
   public let authorColorHex: String?
 
-  public let badges: [Badge]
-  public let badgeInfo: [BadgeInfo]
+  public let badges: [ChatBadge]
 
   public let sentAt: Date?
   public let rawText: String
   public let isAction: Bool
 
-  public let twitchEmotes: [IncomingChatEmote]
+  public let twitchEmotes: [ChatEmote]
 
   public init(
     id: String,
@@ -26,28 +25,38 @@ public struct IncomingChatMessage: Hashable, Identifiable, Sendable {
     authorLogin: String,
     authorDisplayName: String,
     authorColorHex: String? = nil,
-    badges: [Badge] = [],
-    badgeInfo: [BadgeInfo] = [],
+    badges: [ChatBadge] = [],
     sentAt: Date? = nil,
     rawText: String,
     isAction: Bool = false,
-    twitchEmotes: [IncomingChatEmote] = []
+    twitchEmotes: [ChatEmote] = []
   ) {
     self.id = id
     self.channelID = channelID
-
     self.authorID = authorID
     self.authorLogin = authorLogin
     self.authorDisplayName = authorDisplayName
     self.authorColorHex = authorColorHex
-
     self.badges = badges
-    self.badgeInfo = badgeInfo
-
     self.sentAt = sentAt
     self.rawText = rawText
     self.isAction = isAction
-
     self.twitchEmotes = twitchEmotes
+  }
+
+  init(event: ChatEvent, message: Twitch.ChatMessage) {
+    self.init(
+      id: message.id,
+      channelID: event.channel.id,
+      authorID: message.author.id ?? "",
+      authorLogin: message.author.login ?? "",
+      authorDisplayName: message.author.displayName ?? "",
+      authorColorHex: message.color,
+      badges: message.badges,
+      sentAt: event.timestamp,
+      rawText: message.text,
+      isAction: message.isAction,
+      twitchEmotes: message.emotes
+    )
   }
 }
