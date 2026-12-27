@@ -15,8 +15,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/LosFarmosCTL/swift-twitch-client",
       "state" : {
-        "revision" : "9ee988b0bcf9529963324a363f711088b7253078",
-        "version" : "1.1.0"
+        "revision" : "018ead8ddb955e05bed22ff293e48bb31727f187",
+        "version" : "1.3.0"
       }
     },
     {
@@ -24,8 +24,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/LosFarmosCTL/TwitchIRC",
       "state" : {
-        "revision" : "59b5bb0ddd75db6fc1bfcfe3b58a42338833f1e2",
-        "version" : "2.1.0"
+        "revision" : "09d2f13aff841d656705e93acbd8cc160308c786",
+        "version" : "2.2.0"
       }
     }
   ],
