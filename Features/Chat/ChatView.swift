@@ -13,30 +13,34 @@ public struct ChatView: View {
   }
 
   public var body: some View {
-    ChatFeedView(
-      feed: state.feed,
-      replyingToMessageID: state.composer.replyTarget?.messageID,
-      onReply: { state.composer.beginReply(to: $0) }
-    )
-    .safeAreaInset(edge: .top, spacing: 0) {
-      if state.connectionStatus != .ready {
-        HStack {
-          Text("State: \(state.connectionStatus.statusLabel)")
-            .font(.caption)
-            .foregroundStyle(.secondary)
+    VStack(spacing: 0) {
+      ChatFeedView(
+        feed: state.feed,
+        replyingToMessageID: state.composer.replyTarget?.messageID,
+        onReply: { state.composer.beginReply(to: $0) }
+      )
+      .safeAreaBar(edge: .top, spacing: 0) {
+        if state.connectionStatus != .ready {
+          HStack {
+            Text("State: \(state.connectionStatus.statusLabel)")
+              .font(.caption)
+              .foregroundStyle(.secondary)
 
-          if case .failed = state.connectionStatus {
-            Button("Retry Chat") {
-              channelStore.retryMessages(in: state.channelID)
+            if case .failed = state.connectionStatus {
+              Button("Retry Chat") {
+                channelStore.retryMessages(in: state.channelID)
+              }
+              .buttonStyle(.glass)
+              .controlSize(.small)
             }
           }
+          .padding(.horizontal, 12)
+          .padding(.vertical, 8)
+          .glassEffect(.regular, in: .capsule)
+          .padding(.vertical, 6)
         }
-        .padding(8)
-        .frame(maxWidth: .infinity)
-        .background(.bar)
       }
-    }
-    .safeAreaInset(edge: .bottom, spacing: 0) {
+
       ChatComposerView(state: state)
     }
     .task(id: state.channelID) {

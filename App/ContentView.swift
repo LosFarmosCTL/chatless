@@ -15,6 +15,8 @@ struct ContentView: View {
   @Environment(AuthenticationStore.self) private var auth
   @Environment(ChannelStore.self) private var channelStore
 
+  @Namespace private var toolbarTransitionNamespace
+
   @State private var editMode: EditMode = .inactive
 
   @State private var showingMentions = false
@@ -46,11 +48,13 @@ struct ContentView: View {
             placement: .topBarTrailing, isLoading: isRefreshing,
             openSettings: { showingSettings = true }
           )
+          .matchedTransitionSource(id: "account", in: toolbarTransitionNamespace)
         }
 
         DefaultToolbarItem(kind: .search, placement: .bottomBar)
         ToolbarSpacer(.flexible, placement: .bottomBar)
         MentionsToolbarItem(placement: .bottomBar, showingMentions: $showingMentions)
+          .matchedTransitionSource(id: "mentions", in: toolbarTransitionNamespace)
       }
       .environment(\.editMode, $editMode)
       .searchable(
@@ -63,8 +67,14 @@ struct ContentView: View {
           ChatView(state: channelStore.channel(for: channelID))
         }
       }
-      .sheet(isPresented: $showingSettings) { SettingsView() }
-      .sheet(isPresented: $showingMentions) { MentionsView() }
+      .sheet(isPresented: $showingSettings) {
+        SettingsView()
+          .navigationTransition(.zoom(sourceID: "account", in: toolbarTransitionNamespace))
+      }
+      .sheet(isPresented: $showingMentions) {
+        MentionsView()
+          .navigationTransition(.zoom(sourceID: "mentions", in: toolbarTransitionNamespace))
+      }
       .sheet(isPresented: .constant(auth.activeAccount == nil)) {
         AccountManagerView()
           .interactiveDismissDisabled()

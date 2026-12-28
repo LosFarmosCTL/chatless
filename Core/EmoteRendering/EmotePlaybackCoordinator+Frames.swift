@@ -31,7 +31,7 @@ extension EmotePlaybackCoordinator {
     if let cached = storage.takeFrame(for: key) {
       decoder.discardQueued(for: asset)
       cacheHits += 1
-      os_signpost(.event, log: signpostLog, name: "FrameCacheHit")
+      signposter.emitEvent("FrameCacheHit")
       storage.replaceCurrentFrame(cached, asset: asset, index: target)
 
       return

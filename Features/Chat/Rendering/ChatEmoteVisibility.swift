@@ -11,15 +11,7 @@ private struct ChatEmoteVisibility: ViewModifier {
 
   func body(content: Content) -> some View {
     content
-      .onGeometryChange(for: Bool.self) { geometry in
-        let frame = geometry.frame(in: .scrollView(axis: .vertical))
-
-        guard frame.height > 0,
-          let bounds = geometry.bounds(of: .scrollView(axis: .vertical))
-        else { return false }
-
-        return frame.intersects(CGRect(origin: .zero, size: bounds.size))
-      } action: { visible in
+      .onScrollVisibilityChange(threshold: 0.01) { visible in
         isVisible = visible
         publishVisibility()
       }

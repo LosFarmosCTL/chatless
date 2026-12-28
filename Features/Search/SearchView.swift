@@ -46,6 +46,7 @@ public struct SearchView: View {
           description: Text("Try searching for a channel."))
       } else {
         SearchResultsView(
+          query: query,
           addedChannels: channels,
           twitchResults: results,
         ) { action in

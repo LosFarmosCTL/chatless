@@ -2,9 +2,8 @@ import Emotes
 import SwiftUI
 
 public struct EmoteDetailSheet: View {
-  @ScaledMetric(relativeTo: .body) private var linkedChromeHeight = 168.0
-  @ScaledMetric(relativeTo: .body) private var unlinkedChromeHeight = 94.0
   @State private var decodedAspectRatio: CGFloat?
+  @State private var contentHeight: CGFloat?
 
   private let emote: EmoteDefinition
 
@@ -34,12 +33,19 @@ public struct EmoteDetailSheet: View {
         Link(destination: detailURL) {
           Label("View on \(emote.id.provider.displayName)", systemImage: "safari")
         }
-        .buttonStyle(.borderedProminent)
+        .buttonStyle(.glassProminent)
       }
     }
     .frame(maxWidth: .infinity)
     .padding(contentPadding)
-    .presentationDetents([.height(detentHeight)])
+    .onGeometryChange(for: CGFloat.self) { geometry in
+      geometry.size.height
+    } action: { newHeight in
+      guard newHeight > 0 else { return }
+      contentHeight = newHeight
+    }
+    .presentationDetents(contentHeight.map { [.height($0)] } ?? [.medium])
+    .presentationSizing(.fitted)
   }
 
   private var detailURL: URL? {
@@ -66,10 +72,6 @@ public struct EmoteDetailSheet: View {
 
   private var contentSpacing: CGFloat { detailURL == nil ? 12 : 18 }
   private var contentPadding: CGFloat { detailURL == nil ? 16 : 24 }
-
-  private var detentHeight: CGFloat {
-    previewSize.height + (detailURL == nil ? unlinkedChromeHeight : linkedChromeHeight)
-  }
 
   private func updateAspectRatio(_ aspectRatio: CGFloat) {
     guard aspectRatio > 0, decodedAspectRatio != aspectRatio else { return }

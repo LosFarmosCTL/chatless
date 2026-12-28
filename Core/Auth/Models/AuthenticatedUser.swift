@@ -28,7 +28,7 @@ public final class AuthenticatedUser {
     displayName: String,
     login: String,
     profileImageURL: String,
-    lastLogin: Date = Date()
+    lastLogin: Date = .now
   ) {
     self.id = id
     self.displayName = displayName

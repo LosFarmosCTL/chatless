@@ -15,6 +15,7 @@ private struct ChatBottomFollowingModifier: ViewModifier {
   func body(content: Content) -> some View {
     content
       .defaultScrollAnchor(.bottom)
+      .defaultScrollAnchor(.bottom, for: .sizeChanges)
       .scrollPosition($scrollPosition)
       .onScrollGeometryChange(for: Bool.self) { geometry in
         geometry.visibleRect.maxY >= geometry.contentSize.height - 1

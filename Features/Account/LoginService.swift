@@ -18,7 +18,9 @@ import Twitch
     do {
       let resultURL = try await webAuthenticationSession.authenticate(
         using: loginURL,
-        callbackURLScheme: "chatless-auth"
+        callback: .customScheme("chatless-auth"),
+        preferredBrowserSession: nil,
+        additionalHeaderFields: [:]
       )
 
       let token = try TwitchAuthURL.parseResult(

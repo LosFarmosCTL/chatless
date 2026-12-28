@@ -7,7 +7,7 @@ struct ChatReplyBanner: View {
 
   var body: some View {
     HStack(spacing: 8) {
-      RoundedRectangle(cornerRadius: 1.5)
+      Capsule()
         .fill(accentColor)
         .frame(width: 3, height: 28)
 
@@ -31,15 +31,9 @@ struct ChatReplyBanner: View {
 
       Spacer(minLength: 4)
 
-      Button(action: onDismiss) {
-        Image(systemName: "xmark")
-          .font(.caption.weight(.semibold))
-          .foregroundStyle(.secondary)
-          .frame(width: 28, height: 28)
-          .contentShape(.rect)
-      }
-      .buttonStyle(.plain)
-      .accessibilityLabel("Cancel reply")
+      Button(role: .close, action: onDismiss)
+        .controlSize(.small)
+        .accessibilityLabel("Cancel reply")
     }
     .padding(.horizontal, 12)
     .padding(.vertical, 6)

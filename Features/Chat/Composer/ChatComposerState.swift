@@ -56,7 +56,7 @@ import Twitch
   ) async {
     let text = preparedText
 
-    guard !isSending, availability.canSend(at: Date()) else { return }
+    guard !isSending, availability.canSend(at: .now) else { return }
     guard !text.isEmpty, text.count <= Self.maxMessageLength else { return }
 
     let replyMessageID = replyTarget?.messageID

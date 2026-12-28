@@ -26,15 +26,9 @@ struct ChatSendErrorBanner: View {
 
       Spacer(minLength: 4)
 
-      Button(action: onDismiss) {
-        Image(systemName: "xmark")
-          .font(.caption.weight(.semibold))
-          .foregroundStyle(.secondary)
-          .frame(width: 28, height: 28)
-          .contentShape(.rect)
-      }
-      .buttonStyle(.plain)
-      .accessibilityLabel("Dismiss error")
+      Button(role: .close, action: onDismiss)
+        .controlSize(.small)
+        .accessibilityLabel("Dismiss error")
     }
     .padding(.horizontal, 12)
     .padding(.vertical, 8)

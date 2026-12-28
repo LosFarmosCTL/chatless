@@ -6,12 +6,12 @@ struct ChatComposerStatusStrip: View {
   let roomSettings: ChatRoomSettings
 
   var body: some View {
-    if availability.countdownDeadline(at: Date()) != nil {
+    if availability.countdownDeadline(at: .now) != nil {
       TimelineView(.periodic(from: .now, by: 1.0)) { context in
         content(now: context.date)
       }
     } else {
-      content(now: Date())
+      content(now: .now)
     }
   }
 
@@ -29,7 +29,7 @@ struct ChatComposerStatusStrip: View {
       .padding(.horizontal, 12)
       .padding(.top, 6)
     } else if !roomModeBadges.isEmpty {
-      ScrollView(.horizontal, showsIndicators: false) {
+      ScrollView(.horizontal) {
         HStack(spacing: 6) {
           ForEach(roomModeBadges) { badge in
             Label(badge.label, systemImage: badge.icon)
@@ -42,6 +42,7 @@ struct ChatComposerStatusStrip: View {
         }
         .padding(.horizontal, 12)
       }
+      .scrollIndicators(.hidden)
       .padding(.top, 6)
     }
   }

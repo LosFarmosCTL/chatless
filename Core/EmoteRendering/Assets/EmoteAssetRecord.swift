@@ -15,8 +15,11 @@ import os
   @ObservationIgnored var requestedFrameIndex: Int?
   @ObservationIgnored private var operation: SDWebImageCombinedOperation?
   @ObservationIgnored private var requestID: UUID?
-  @ObservationIgnored private var signpostID: OSSignpostID?
-  private static let log = OSLog(subsystem: "app.chatless.Chatless", category: "EmoteRendering")
+  @ObservationIgnored private var signpostState: OSSignpostIntervalState?
+  private static let signposter = OSSignposter(
+    subsystem: "app.chatless.Chatless",
+    category: "EmoteRendering"
+  )
 
   init(selection: EmoteAssetSelection) {
     self.selection = selection
@@ -47,9 +50,7 @@ import os
 
     let id = UUID()
     requestID = id
-    let signpost = OSSignpostID(log: Self.log)
-    signpostID = signpost
-    os_signpost(.begin, log: Self.log, name: "EmoteDownload", signpostID: signpost)
+    signpostState = Self.signposter.beginInterval("EmoteDownload")
 
     operation = loader.load(selection) { [weak self] outcome in
       guard let self, requestID == id else { return }
@@ -78,9 +79,9 @@ import os
     requestID = nil
     operation = nil
 
-    if let signpostID {
-      os_signpost(.end, log: Self.log, name: "EmoteDownload", signpostID: signpostID)
-      self.signpostID = nil
+    if let signpostState {
+      Self.signposter.endInterval("EmoteDownload", signpostState)
+      self.signpostState = nil
     }
   }
 }
