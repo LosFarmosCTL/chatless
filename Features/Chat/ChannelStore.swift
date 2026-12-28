@@ -6,6 +6,10 @@ import TwitchSession
 
 @MainActor
 @Observable public final class ChannelStore {
+  public private(set) var isAuthenticated = false
+  public private(set) var writerStatus: ChatComponentStatus = .idle
+  public private(set) var isChatShutdown = false
+
   private var channels: [String: ChannelState] = [:]
 
   @ObservationIgnored private(set) var savedChannelIDs: Set<String> = []
@@ -41,6 +45,15 @@ import TwitchSession
       self?.channels[channelID]?.connectionStatus = status
     }
 
+    chat?.onWriterState = { [weak self] writerStatus, isShutdown in
+      self?.writerStatus = writerStatus
+      self?.isChatShutdown = isShutdown
+    }
+
+    chat?.onChannelState = { [weak self] channelID, snapshot in
+      self?.channels[channelID]?.apply(snapshot)
+    }
+
     events.onStatus = { [weak self] key, status in
       self?.receiveSubscriptionStatus(status, for: key)
     }
@@ -72,6 +85,9 @@ import TwitchSession
     let state = ChannelState(channelID: id)
     channels[id] = state
     state.apply(catalogs.update(for: id))
+    if let snapshot = chat?.snapshot(for: id) {
+      state.apply(snapshot)
+    }
 
     return state
   }
@@ -86,7 +102,7 @@ import TwitchSession
       pendingRefreshes[id] = nil
 
       if let state = channels.removeValue(forKey: id) {
-        state.connectionStatus = .idle
+        state.resetChatState()
         state.resetSubscriptionStatuses()
       }
     }
@@ -134,10 +150,12 @@ import TwitchSession
     refreshTokens.removeAll()
 
     self.context = context
+    self.isAuthenticated = context != nil
 
     // Anonymous chat and its history are independent of authenticated EventSub/Helix.
     for state in channels.values {
       state.resetSubscriptionStatuses()
+      state.composer.dismissFeedback()
     }
 
     events.syncChannels(to: savedChannelIDs, context: context)
@@ -155,6 +173,10 @@ import TwitchSession
 
   public func retryMessages(in channelID: String) {
     chat?.retry(channelID: channelID)
+  }
+
+  public func trackSendEligibility(in channelID: String) {
+    chat?.trackSendEligibility(in: channelID)
   }
 
   @discardableResult
