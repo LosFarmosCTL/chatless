@@ -1,0 +1,85 @@
+name: Update Agent Skills
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 9 * * 1"
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  update-skills:
+    name: Sync ios-modern-apis Skill
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      SKILL_REPO: LosFarmosCTL/ios-modern-apis-skill
+      SKILL_BRANCH: main
+      SKILL_NAME: ios-modern-apis
+      PR_BRANCH: chore/update-ios-modern-apis-skill
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Fetch latest skill snapshot
+        id: fetch
+        run: |
+          tmp_dir="$(mktemp -d)"
+          git clone --depth 1 --branch "$SKILL_BRANCH" "https://github.com/${SKILL_REPO}.git" "$tmp_dir"
+          sha="$(git -C "$tmp_dir" rev-parse --short HEAD)"
+          full_sha="$(git -C "$tmp_dir" rev-parse HEAD)"
+          subject="$(git -C "$tmp_dir" log -1 --pretty=%s)"
+
+          mkdir -p ".agents/skills/${SKILL_NAME}"
+          rsync -a --delete "${tmp_dir}/skills/${SKILL_NAME}/" ".agents/skills/${SKILL_NAME}/"
+
+          echo "sha=${sha}" >> "$GITHUB_OUTPUT"
+          echo "full_sha=${full_sha}" >> "$GITHUB_OUTPUT"
+          echo "subject=${subject}" >> "$GITHUB_OUTPUT"
+
+      - name: Check for changes
+        id: diff
+        run: |
+          if [ -n "$(git status --porcelain -- ".agents/skills/${SKILL_NAME}")" ]; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Commit and open or update PR
+        if: steps.diff.outputs.changed == 'true'
+        env:
+          UPSTREAM_SHA: ${{ steps.fetch.outputs.sha }}
+          UPSTREAM_FULL_SHA: ${{ steps.fetch.outputs.full_sha }}
+          UPSTREAM_SUBJECT: ${{ steps.fetch.outputs.subject }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git fetch origin "$PR_BRANCH" 2>/dev/null || true
+          git checkout -B "$PR_BRANCH"
+          git add ".agents/skills/${SKILL_NAME}"
+          git commit -m "chore(skills): update ${SKILL_NAME} to ${UPSTREAM_SHA}"
+          git push --force-with-lease origin "$PR_BRANCH"
+
+          pr_title="chore(skills): update ${SKILL_NAME} to ${UPSTREAM_SHA}"
+          pr_body="$(printf 'Updates `.agents/skills/%s` from [`%s@%s`](https://github.com/%s/commit/%s).\n\nLatest upstream commit: %s\n' \
+            "$SKILL_NAME" "$SKILL_REPO" "$UPSTREAM_SHA" "$SKILL_REPO" "$UPSTREAM_FULL_SHA" "$UPSTREAM_SUBJECT")"
+
+          existing_pr="$(gh pr list --head "$PR_BRANCH" --base main --state open --json number --jq '.[0].number // empty')"
+          if [ -n "$existing_pr" ]; then
+            gh pr edit "$existing_pr" --title "$pr_title" --body "$pr_body"
+          else
+            gh pr create --base main --head "$PR_BRANCH" --title "$pr_title" --body "$pr_body"
+          fi
