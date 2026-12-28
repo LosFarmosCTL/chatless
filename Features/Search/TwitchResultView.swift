@@ -52,7 +52,7 @@ struct TwitchResultView: View {
         tags: ["English"],
         profileImageURL:
           "https://static-cdn.jtvnw.net/jtv_user_pictures/forsen-profile_image-48b43e1e4f54b5c8-300x300.png",
-        title: "Future Game Show!", startedAt: Date()))
+        title: "Future Game Show!", startedAt: .now))
   }
   .listStyle(.plain)
 }
@@ -71,7 +71,7 @@ struct TwitchResultView: View {
         tags: ["English"],
         profileImageURL:
           "https://static-cdn.jtvnw.net/jtv_user_pictures/forsen-profile_image-48b43e1e4f54b5c8-300x300.png",
-        title: "Future Game Show!", startedAt: Date()))
+        title: "Future Game Show!", startedAt: .now))
   }
   .listStyle(.plain)
 }

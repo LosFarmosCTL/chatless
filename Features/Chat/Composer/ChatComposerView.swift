@@ -37,7 +37,7 @@ struct ChatComposerView: View {
         unavailableBar
       }
     }
-    .background(.bar)
+    .background(.background)
     .overlay(alignment: .top) { Divider() }
     .onChange(of: composer.replyTarget) { _, newTarget in
       if newTarget != nil, availability.allowsEditing {
@@ -54,33 +54,35 @@ struct ChatComposerView: View {
   private var inputBar: some View {
     @Bindable var composer = composer
 
-    return HStack(alignment: .bottom, spacing: 8) {
-      TextField("Send a message", text: $composer.draft, axis: .vertical)
-        .lineLimit(1...5)
-        .submitLabel(.send)
-        .focused($isInputFocused)
-        .disabled(composer.isSending)
-        .onSubmit { triggerSend() }
-        .onChange(of: composer.draft) { oldValue, newValue in
-          if composer.handleDraftChange(from: oldValue, to: newValue) {
-            triggerSend()
+    return GlassEffectContainer(spacing: 8) {
+      HStack(alignment: .bottom, spacing: 8) {
+        TextField("Send a message", text: $composer.draft, axis: .vertical)
+          .lineLimit(1...5)
+          .submitLabel(.send)
+          .focused($isInputFocused)
+          .disabled(composer.isSending)
+          .onSubmit { triggerSend() }
+          .onChange(of: composer.draft) { oldValue, newValue in
+            if composer.handleDraftChange(from: oldValue, to: newValue) {
+              triggerSend()
+            }
           }
-        }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 8)
-        .background(.fill.tertiary, in: .rect(cornerRadius: 20))
+          .padding(.horizontal, 14)
+          .padding(.vertical, 8)
+          .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 20))
 
-      VStack(alignment: .trailing, spacing: 4) {
-        if composer.showsCharacterCounter {
-          Text("\(composer.characterCount)/\(ChatComposerState.maxMessageLength)")
-            .font(.caption2.monospacedDigit())
-            .foregroundStyle(composer.isOverCharacterLimit ? .red : .secondary)
-            .accessibilityLabel(
-              "\(composer.characterCount) of \(ChatComposerState.maxMessageLength) characters"
-            )
-        }
+        VStack(alignment: .trailing, spacing: 4) {
+          if composer.showsCharacterCounter {
+            Text("\(composer.characterCount)/\(ChatComposerState.maxMessageLength)")
+              .font(.caption2.monospacedDigit())
+              .foregroundStyle(composer.isOverCharacterLimit ? .red : .secondary)
+              .accessibilityLabel(
+                "\(composer.characterCount) of \(ChatComposerState.maxMessageLength) characters"
+              )
+          }
 
-        sendButtonContainer
+          sendButtonContainer
+        }
       }
     }
     .padding(.horizontal, 12)
@@ -89,12 +91,12 @@ struct ChatComposerView: View {
 
   @ViewBuilder
   private var sendButtonContainer: some View {
-    if availability.countdownDeadline(at: Date()) != nil {
+    if availability.countdownDeadline(at: .now) != nil {
       TimelineView(.periodic(from: .now, by: 1.0)) { context in
         sendButton(enabled: canSend(at: context.date))
       }
     } else {
-      sendButton(enabled: canSend(at: Date()))
+      sendButton(enabled: canSend(at: .now))
     }
   }
 
@@ -102,8 +104,9 @@ struct ChatComposerView: View {
     !composer.isSending && composer.hasValidDraft && availability.canSend(at: now)
   }
 
+  @ViewBuilder
   private func sendButton(enabled: Bool) -> some View {
-    Button {
+    let button = Button {
       triggerSend()
     } label: {
       Group {
@@ -113,18 +116,19 @@ struct ChatComposerView: View {
         } else {
           Image(systemName: "arrow.up")
             .font(.body.weight(.semibold))
-            .foregroundStyle(enabled ? .white : .secondary)
         }
       }
-      .frame(width: 34, height: 34)
-      .background(
-        enabled && !composer.isSending ? AnyShapeStyle(.tint) : AnyShapeStyle(.fill.tertiary),
-        in: .circle
-      )
+      .frame(width: 24, height: 24)
     }
-    .buttonStyle(.plain)
+    .buttonBorderShape(.circle)
     .disabled(!enabled)
     .accessibilityLabel(composer.isSending ? "Sending message" : "Send message")
+
+    if enabled && !composer.isSending {
+      button.buttonStyle(.glassProminent)
+    } else {
+      button.buttonStyle(.glass)
+    }
   }
 
   private var unavailableBar: some View {

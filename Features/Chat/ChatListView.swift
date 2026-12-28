@@ -24,7 +24,7 @@ public struct ChatListView: View {
   public var body: some View {
     List {
       if !pinnedChannels.isEmpty {
-        Section(header: Text("Pinned Channels")) {
+        Section("Pinned Channels") {
           ChatList(
             channels: pinnedChannels,
             onUnpin: unpin,
@@ -33,7 +33,7 @@ public struct ChatListView: View {
           )
         }
 
-        Section(header: Text("Channels")) {
+        Section("Channels") {
           ChatList(
             channels: channels,
             onPin: pin,

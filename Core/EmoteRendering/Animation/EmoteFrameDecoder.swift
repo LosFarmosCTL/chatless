@@ -24,11 +24,14 @@ final class EmoteFrameDecoder {
   }
 
   private let scheduler = FrameDecodeScheduler()
-  private let signpostLog = OSLog(subsystem: "app.chatless.Chatless", category: "EmoteRendering")
+  private let signposter = OSSignposter(
+    subsystem: "app.chatless.Chatless",
+    category: "EmoteRendering"
+  )
   private var queued: [EmoteRenderKey: Request] = [:]
   private var order: [EmoteRenderKey] = []
   private var running: Request?
-  private var signpostID: OSSignpostID?
+  private var signpostState: OSSignpostIntervalState?
   // OperationQueue can finish an in-flight decode after cancellation.
   private var generation: UInt64 = 0
 
@@ -88,9 +91,7 @@ final class EmoteFrameDecoder {
 
     running = request
     let requestGeneration = generation
-    let id = OSSignpostID(log: signpostLog)
-    signpostID = id
-    os_signpost(.begin, log: signpostLog, name: "FrameDecode", signpostID: id)
+    signpostState = signposter.beginInterval("FrameDecode")
 
     scheduler.decode(provider: request.provider, frameIndex: request.key.index) {
       [weak self] image in
@@ -109,9 +110,9 @@ final class EmoteFrameDecoder {
   }
 
   private func endSignpost() {
-    guard let signpostID else { return }
+    guard let signpostState else { return }
 
-    os_signpost(.end, log: signpostLog, name: "FrameDecode", signpostID: signpostID)
-    self.signpostID = nil
+    signposter.endInterval("FrameDecode", signpostState)
+    self.signpostState = nil
   }
 }

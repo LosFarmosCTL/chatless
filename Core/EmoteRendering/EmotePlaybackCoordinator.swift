@@ -6,7 +6,7 @@ import UIKit
 import os
 
 @MainActor
-@Observable public final class EmotePlaybackCoordinator: NSObject {
+@Observable public final class EmotePlaybackCoordinator {
   public let diagnostics: EmoteRenderDiagnostics
 
   @ObservationIgnored let consumers = EmoteConsumerRegistry()
@@ -20,22 +20,25 @@ import os
   @ObservationIgnored var downloadCount = 0
   @ObservationIgnored var cacheHits = 0
   @ObservationIgnored var cacheMisses = 0
+  @ObservationIgnored private var memoryWarningObserver: NotificationCenter.ObservationToken?
 
   let epoch = CACurrentMediaTime()
-  let signpostLog = OSLog(subsystem: "app.chatless.Chatless", category: "EmoteRendering")
+  let signposter = OSSignposter(subsystem: "app.chatless.Chatless", category: "EmoteRendering")
 
-  public override init() {
+  public init() {
     let diagnostics = EmoteRenderDiagnostics()
     self.diagnostics = diagnostics
     metrics = EmotePlaybackMetrics(diagnostics: diagnostics)
-    super.init()
 
     consumers.onDemandChange = { [weak self] in self?.applyDemand($0) }
     configureDiagnostics()
     configureTickCollection(enabled: false)
-    NotificationCenter.default.addObserver(
-      self, selector: #selector(didReceiveMemoryWarning),
-      name: UIApplication.didReceiveMemoryWarningNotification, object: nil)
+    memoryWarningObserver = NotificationCenter.default.addObserver(
+      of: UIApplication.self,
+      for: .didReceiveMemoryWarning
+    ) { [weak self] _ in
+      self?.didReceiveMemoryWarning()
+    }
   }
 
   isolated deinit {
@@ -122,7 +125,7 @@ import os
     }
   }
 
-  @objc private func didReceiveMemoryWarning() {
+  private func didReceiveMemoryWarning() {
     decoder.cancelAll()
     storage.clearReusable()
   }

@@ -5,7 +5,7 @@ import os
 @MainActor
 final class EmotePlaybackMetrics {
   private let diagnostics: EmoteRenderDiagnostics
-  private let signpostLog = OSLog(
+  private let signposter = OSSignposter(
     subsystem: "app.chatless.Chatless",
     category: "EmoteRendering"
   )
@@ -74,7 +74,7 @@ final class EmotePlaybackMetrics {
 
   func recordLayoutChange() {
     rawMetrics.layoutInvalidationCount += 1
-    os_signpost(.event, log: signpostLog, name: "TextLayoutInvalidation")
+    signposter.emitEvent("TextLayoutInvalidation")
   }
 
   func refreshDiskMetricsIfNeeded() {

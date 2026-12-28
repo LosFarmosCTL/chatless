@@ -45,7 +45,7 @@ import SwiftUI
       existing.displayName = profile.displayName
       existing.login = profile.login
       existing.profileImageURL = profile.profileImageURL
-      existing.lastLogin = Date()
+      existing.lastLogin = .now
     } else {
       modelContext.insert(profile)
     }

@@ -56,7 +56,7 @@ public struct AccountToolbarItem: ToolbarContent {
                   // HACK: SwiftUIs native image rendering inside of a toolbar menu doesn't allow
                   // for the image to be clipped, so we have to render the clipped shape manually.
                   let renderer = ImageRenderer(
-                    content: image.clipShape(RoundedRectangle(cornerRadius: 50)))
+                    content: image.clipShape(.circle))
 
                   if let uiImage = renderer.uiImage {
                     Image(uiImage: uiImage)

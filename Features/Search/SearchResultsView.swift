@@ -12,6 +12,7 @@ struct SearchResultsView: View {
   private let maxTwitchResults = 5
   private let skeletonWidths: [CGFloat] = [96, 142, 118, 168, 104]
 
+  let query: String
   let addedChannels: [AddedChannel]
   let twitchResults: SearchView.TwitchResults
   let onResultAction: (SearchResultAction) -> Void
@@ -19,7 +20,7 @@ struct SearchResultsView: View {
   var body: some View {
     List {
       if !addedChannels.isEmpty {
-        Section(header: Text("Added Channels")) {
+        Section("Added Channels") {
           ForEach(addedChannels, id: \.id) { channel in
             Button {
               onResultAction(.openChannel(id: channel.id))
@@ -43,12 +44,8 @@ struct SearchResultsView: View {
           }
         case .loaded(let twitchResults):
           if twitchResults.isEmpty {
-            ContentUnavailableView(
-              "No Results",
-              systemImage: "exclamationmark.magnifyingglass",
-              description: Text("Couldn't find any channels.")
-            )
-            .listRowSeparator(.hidden)
+            ContentUnavailableView.search(text: query)
+              .listRowSeparator(.hidden)
           } else {
             ForEach(twitchResults.prefix(maxTwitchResults), id: \.id) { channel in
               Button {
@@ -83,6 +80,7 @@ struct SearchResultsView: View {
 
 #Preview {
   SearchResultsView(
+    query: "forsen",
     addedChannels: [
       .init(
         id: "1",
@@ -112,7 +110,7 @@ struct SearchResultsView: View {
           tags: ["English"],
           profileImageURL:
             "https://static-cdn.jtvnw.net/jtv_user_pictures/forsen-profile_image-48b43e1e4f54b5c8-300x300.png",
-          title: "Future Game Show!", startedAt: Date()),
+          title: "Future Game Show!", startedAt: .now),
         count: 5)
     ),
     onResultAction: { _ in }
@@ -122,6 +120,7 @@ struct SearchResultsView: View {
 
 #Preview("Loading") {
   SearchResultsView(
+    query: "forsen",
     addedChannels: [
       .init(
         id: "1",
