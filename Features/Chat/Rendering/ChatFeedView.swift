@@ -11,6 +11,8 @@ struct ChatFeedView: View {
   @State private var presentedEmote: EmoteDefinition?
 
   let feed: ChatFeedStore
+  let replyingToMessageID: String?
+  let onReply: (ChatMessage) -> Void
 
   var body: some View {
     ScrollView {
@@ -20,12 +22,15 @@ struct ChatFeedView: View {
             message: message,
             emoteHeight: emoteHeight,
             visibilityScope: visibilityScope,
-            onEmoteTap: { presentedEmote = $0 }
+            isReplyTarget: message.id == replyingToMessageID,
+            onEmoteTap: { presentedEmote = $0 },
+            onReply: onReply
           )
         }
       }
       .scrollTargetLayout()
     }
+    .scrollDismissesKeyboard(.interactively)
     .followsChatBottom(when: feed.messages.last?.id)
     .coordinatesEmotePlayback(visibilityScope: visibilityScope)
     .background(.background)

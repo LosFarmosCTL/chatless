@@ -16,7 +16,9 @@ struct ChatMessageRow: View {
   let message: ChatMessage
   let emoteHeight: CGFloat
   let visibilityScope: UUID
+  let isReplyTarget: Bool
   let onEmoteTap: (EmoteDefinition) -> Void
+  let onReply: (ChatMessage) -> Void
 
   var body: some View {
     let emotes = emoteSession.snapshot(
@@ -49,9 +51,21 @@ struct ChatMessageRow: View {
       }
       .padding(.horizontal, 12)
       .padding(.vertical, 3)
+      .background(isReplyTarget ? Color.accentColor.opacity(0.12) : .clear)
+      .contextMenu {
+        if canReply {
+          Button("Reply", systemImage: "arrowshape.turn.up.left") {
+            onReply(message)
+          }
+        }
+      }
       .accessibilityElement(children: .ignore)
       .accessibilityLabel(message.accessibilityText)
       .accessibilityActions {
+        if canReply {
+          Button("Reply to \(message.author)") { onReply(message) }
+        }
+
         ForEach(message.content.definitions, id: \.self) { definition in
           Button("Show \(definition.name) emote") { onEmoteTap(definition) }
         }
@@ -62,6 +76,10 @@ struct ChatMessageRow: View {
         pixelHeight: pixelHeight,
         session: emoteSession
       )
+  }
+
+  private var canReply: Bool {
+    !message.id.isEmpty && !message.id.contains("\0")
   }
 
   private var pixelHeight: Int {

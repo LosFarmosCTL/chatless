@@ -2,18 +2,25 @@ import Twitch
 
 @MainActor
 final class ChannelChatCoordinator {
+  struct ChannelSnapshot {
+    let roomSettings: ChatRoomSettings
+    let privilege: ChatPrivilege
+    let sendEligibility: ChatSendEligibility
+  }
+
   var onMessage: (IncomingChatMessage) -> Void = { _ in }
   var onStatus: (String, ChatComponentStatus) -> Void = { _, _ in }
+  var onWriterState: (ChatComponentStatus, Bool) -> Void = { _, _ in }
+  var onChannelState: (String, ChannelSnapshot) -> Void = { _, _ in }
 
   private let client: TwitchClient
   private var desired: [String: ChatChannel] = [:]
+  private var latestState: ChatState?
   private var observationTask: Task<Void, Never>?
   private var syncTask: Task<Void, Never>?
   private var started = false
 
-  init(client: TwitchClient) {
-    self.client = client
-  }
+  init(client: TwitchClient) { self.client = client }
 
   isolated deinit {
     observationTask?.cancel()
@@ -28,9 +35,7 @@ final class ChannelChatCoordinator {
     let toJoin = channels.values.filter { previous[$0.id] != $0 }
     guard !toPart.isEmpty || !toJoin.isEmpty else { return }
 
-    if !started {
-      startObservers()
-    }
+    ensureObserversStarted()
 
     enqueue { [weak self] in
       for channel in toPart {
@@ -53,7 +58,22 @@ final class ChannelChatCoordinator {
     }
   }
 
-  private func startObservers() {
+  func trackSendEligibility(in channelID: String) {
+    ensureObserversStarted()
+
+    enqueue { [client] in
+      _ = await client.sendEligibility(in: channelID)
+    }
+  }
+
+  func snapshot(for channelID: String) -> ChannelSnapshot? {
+    guard let latestState else { return nil }
+    return snapshot(for: channelID, in: latestState)
+  }
+
+  private func ensureObserversStarted() {
+    guard !started else { return }
+
     started = true
 
     // Register observers at the front of the queue so initial room state and early messages arrive.
@@ -111,6 +131,9 @@ final class ChannelChatCoordinator {
   }
 
   private func handle(_ state: ChatState) {
+    latestState = state
+    onWriterState(state.writer, state.isShutdown)
+
     for id in desired.keys {
       if let managed = state.channels[id], managed.channel == desired[id] {
         onStatus(id, managed.status)
@@ -122,5 +145,36 @@ final class ChannelChatCoordinator {
         onStatus(id, state.reader)
       }
     }
+
+    for id in Set(desired.keys).union(state.sendEligibility.keys) {
+      onChannelState(id, snapshot(for: id, in: state))
+    }
+  }
+
+  private func snapshot(for id: String, in state: ChatState) -> ChannelSnapshot {
+    if let managed = state.channels[id], managed.channel == desired[id] {
+      return ChannelSnapshot(
+        roomSettings: managed.settings,
+        privilege: managed.privilege,
+        sendEligibility: managed.sending
+      )
+    }
+
+    let eligibility: ChatSendEligibility =
+      if let tracked = state.sendEligibility[id] {
+        tracked
+      } else if state.isShutdown {
+        .unavailable("Managed chat is shut down.")
+      } else if state.userID == nil {
+        .unavailable("A user access token is required.")
+      } else {
+        .eligible
+      }
+
+    return ChannelSnapshot(
+      roomSettings: ChatRoomSettings(),
+      privilege: .unknown,
+      sendEligibility: eligibility
+    )
   }
 }

@@ -8,6 +8,9 @@ import TwitchSession
   public let channelID: String
 
   public internal(set) var connectionStatus: ChatComponentStatus = .idle
+  public internal(set) var roomSettings = ChatRoomSettings()
+  public internal(set) var privilege: ChatPrivilege = .unknown
+  public internal(set) var sendEligibility: ChatSendEligibility = .eligible
   public private(set) var subscriptionStatuses: [ChannelSubscriptionKind: EventSubscriptionStatus] =
     [:]
 
@@ -15,6 +18,7 @@ import TwitchSession
   public internal(set) var streamTitle = ""
 
   let feed: ChatFeedStore
+  let composer = ChatComposerState()
 
   @ObservationIgnored var streamRevision = 0
 
@@ -33,6 +37,19 @@ import TwitchSession
 
   func resetSubscriptionStatuses() {
     subscriptionStatuses.removeAll()
+  }
+
+  func resetChatState() {
+    connectionStatus = .idle
+    roomSettings = ChatRoomSettings()
+    privilege = .unknown
+    sendEligibility = .eligible
+  }
+
+  func apply(_ snapshot: ChannelChatCoordinator.ChannelSnapshot) {
+    roomSettings = snapshot.roomSettings
+    privilege = snapshot.privilege
+    sendEligibility = snapshot.sendEligibility
   }
 
   func receive(_ message: IncomingChatMessage) {
