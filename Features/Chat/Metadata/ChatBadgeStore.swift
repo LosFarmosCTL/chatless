@@ -22,7 +22,10 @@ final class ChatBadgeStore {
     let task: Task<Void, Never>
   }
 
-  private let snapshots = JSONSnapshotStore(subdirectory: "ChatBadges")
+  private let snapshots = JSONSnapshotStore(
+    subdirectory: "ChatBadges",
+    byteLimit: 8 * 1_024 * 1_024
+  )
   private var context: TwitchClientStore.Context?
   private var savedChannelIDs: Set<String> = []
   private var sourceChannelIDs: Set<String> = []

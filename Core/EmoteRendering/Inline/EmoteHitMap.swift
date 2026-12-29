@@ -5,10 +5,8 @@ import Foundation
 final class EmoteHitMap {
   private let storage = InlineHitMap<EmoteDefinition>()
 
-  func replaceRegionsIfNeeded(_ newRegions: [EmoteHitRegion]) {
-    storage.replaceRegions(
-      newRegions.map { InlineHitRegion(value: $0.definition, rect: $0.rect) }
-    )
+  func replaceRegionsIfNeeded(_ newRegions: [InlineHitRegion<EmoteDefinition>]) {
+    storage.replaceRegions(newRegions)
   }
 
   func exactEmote(at point: CGPoint) -> EmoteDefinition? {

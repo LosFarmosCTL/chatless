@@ -52,7 +52,7 @@ public struct EmoteTextRenderSnapshot {
   ) {
     _ = frameIdentities
     var resolvedImages: [EmoteRenderKey: GraphicsContext.ResolvedImage] = [:]
-    var hitRegions: [EmoteHitRegion] = []
+    var hitRegions: [InlineHitRegion<EmoteDefinition>] = []
 
     for line in layout {
       for run in line {
@@ -62,7 +62,7 @@ public struct EmoteTextRenderSnapshot {
         }
 
         let bounds = run.typographicBounds.rect
-        hitRegions.append(EmoteHitRegion(definition: attribute.definition, rect: bounds))
+        hitRegions.append(InlineHitRegion(value: attribute.definition, rect: bounds))
         var drewBase = false
 
         for (index, key) in attribute.keys.enumerated() {

@@ -24,7 +24,7 @@ final class ChatMessageTextCache {
   }
 
   private var cachedKey: Key?
-  private var cachedText = Text("")
+  private var cachedText = Text(verbatim: "")
 
   func text(
     message: ChatMessage,
@@ -67,7 +67,7 @@ final class ChatMessageTextCache {
   }
 
   private func prefixText(for key: Key, authorColor: Color) -> Text {
-    var result = Text("")
+    var result = Text(verbatim: "")
 
     if key.style.showTimestamps, let timestamp = key.message.source.sentAt {
       let format = Date.FormatStyle(

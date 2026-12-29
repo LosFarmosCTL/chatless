@@ -18,7 +18,10 @@ final class ChatCheermoteStore {
 
   var onUpdate: ((ChannelCheermoteCatalog) -> Void)?
 
-  private let snapshots = JSONSnapshotStore(subdirectory: "ChatCheermotes")
+  private let snapshots = JSONSnapshotStore(
+    subdirectory: "ChatCheermotes",
+    byteLimit: 8 * 1_024 * 1_024
+  )
   private var context: TwitchClientStore.Context?
   private var savedChannelIDs: Set<String> = []
   private var catalogs: [String: ChannelCheermoteCatalog] = [:]
