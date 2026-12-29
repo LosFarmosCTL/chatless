@@ -94,7 +94,7 @@ struct ChatMessageRow: View {
       }
     }
     .accessibilityElement(children: .ignore)
-    .accessibilityLabel(message.accessibilityText)
+    .accessibilityLabel(decoration.accessibilityText(for: message))
     .accessibilityActions {
       rowAccessibilityActions(resolvedBadges: resolvedBadges)
     }

@@ -50,40 +50,6 @@ struct ChatMessage: Equatable, Identifiable, Sendable {
 
   var authorColorHex: String? { source.authorColorHex }
 
-  var accessibilityText: String {
-    var parts: [String] = []
-
-    if let reply = source.reply, !reply.parentAuthorName.isEmpty {
-      parts.append(String(localized: "Replying to \(reply.parentAuthorName)."))
-    }
-    if source.isFirstMessage {
-      parts.append(String(localized: "First time chatter."))
-    } else if source.isReturningChatter {
-      parts.append(String(localized: "Returning chatter."))
-    }
-    if source.highlight == .highlightedMessage {
-      parts.append(String(localized: "Highlighted message."))
-    } else if source.highlight == .subOnlyBypass {
-      parts.append(String(localized: "Sent via Channel Points."))
-    } else if case .customReward = source.highlight {
-      parts.append(String(localized: "Channel Points redemption."))
-    }
-    if let bits = source.bits, bits > 0 {
-      parts.append(String(localized: "Cheered \(bits) Bits."))
-    }
-    if source.sharedOrigin != nil {
-      parts.append(String(localized: "Shared chat."))
-    }
-
-    let body =
-      source.isAction
-      ? "\(fullAuthorName) \(source.rawText)"
-      : "\(fullAuthorName): \(source.rawText)"
-    parts.append(body)
-
-    return parts.joined(separator: " ")
-  }
-
   func mentionsUser(login: String?) -> Bool {
     guard let login, !login.isEmpty else { return false }
 

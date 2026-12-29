@@ -29,6 +29,28 @@ struct ChatMessageRowDecoration {
     self.backgroundColor = styling.background
   }
 
+  func accessibilityText(for message: ChatMessage) -> String {
+    var parts: [String] = []
+
+    if let reply = message.source.reply, !reply.parentAuthorName.isEmpty {
+      parts.append(String(localized: "Replying to \(reply.parentAuthorName)."))
+    }
+    for item in callouts {
+      parts.append(String(localized: item.label) + ".")
+    }
+    if message.source.sharedOrigin != nil {
+      parts.append(String(localized: "Shared chat."))
+    }
+
+    let body =
+      message.source.isAction
+      ? "\(message.fullAuthorName) \(message.source.rawText)"
+      : "\(message.fullAuthorName): \(message.source.rawText)"
+    parts.append(body)
+
+    return parts.joined(separator: " ")
+  }
+
   private static func makeCallouts(source: IncomingChatMessage) -> [CalloutItem] {
     var items: [CalloutItem] = []
 
