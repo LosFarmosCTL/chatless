@@ -15,11 +15,10 @@ struct ChatMessageRowDecoration {
   init(
     message: ChatMessage,
     isMentioningCurrentUser: Bool,
-    isReplyTarget: Bool = false,
-    sharedChannelName: String?
+    isReplyTarget: Bool = false
   ) {
     let source = message.source
-    self.callouts = Self.makeCallouts(source: source, sharedChannelName: sharedChannelName)
+    self.callouts = Self.makeCallouts(source: source)
 
     let styling = Self.resolveRowStyling(
       source: source,
@@ -30,15 +29,9 @@ struct ChatMessageRowDecoration {
     self.backgroundColor = styling.background
   }
 
-  private static func makeCallouts(
-    source: IncomingChatMessage,
-    sharedChannelName: String?
-  ) -> [CalloutItem] {
+  private static func makeCallouts(source: IncomingChatMessage) -> [CalloutItem] {
     var items: [CalloutItem] = []
 
-    if let shared = sharedChatCallout(source.sharedOrigin, channelName: sharedChannelName) {
-      items.append(shared)
-    }
     if let chatter = chatterStatusCallout(source) {
       items.append(chatter)
     }
@@ -67,36 +60,6 @@ struct ChatMessageRowDecoration {
     }
 
     return items
-  }
-
-  private static func sharedChatCallout(
-    _ sharedOrigin: ChatSharedOrigin?,
-    channelName: String?
-  ) -> CalloutItem? {
-    guard let sharedOrigin else { return nil }
-
-    let resolvedName = [sharedOrigin.channelDisplayName, sharedOrigin.channelLogin, channelName]
-      .compactMap { $0 }
-      .first { !$0.isEmpty }
-
-    let label: LocalizedStringResource =
-      switch (resolvedName, sharedOrigin.isSourceOnly) {
-      case (let name?, true):
-        "Shared Chat · \(name) · Source Only"
-      case (let name?, false):
-        "Shared Chat · \(name)"
-      case (nil, true):
-        "Shared Chat · Source Only"
-      case (nil, false):
-        "Shared Chat"
-      }
-
-    return CalloutItem(
-      id: "shared-chat",
-      systemImage: "bubble.left.and.bubble.right",
-      label: label,
-      tint: .secondary
-    )
   }
 
   private static func chatterStatusCallout(_ source: IncomingChatMessage) -> CalloutItem? {
@@ -173,9 +136,6 @@ struct ChatMessageRowDecoration {
     }
     if (source.bits ?? 0) > 0 {
       return (.purple, .purple.opacity(0.07))
-    }
-    if source.sharedOrigin != nil {
-      return (.secondary.opacity(0.45), .clear)
     }
     return (nil, .clear)
   }

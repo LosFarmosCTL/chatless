@@ -47,9 +47,7 @@ import TwitchSession
     chat?.onMessage = { [weak self] message in
       if let sharedOrigin = message.sharedOrigin {
         self?.badges.ensureSourceChannelLoaded(channelID: sharedOrigin.channelID)
-        if sharedOrigin.channelDisplayName == nil, sharedOrigin.channelLogin == nil {
-          self?.sharedChatChannels.ensureLoaded(channelID: sharedOrigin.channelID)
-        }
+        self?.sharedChatChannels.ensureLoaded(channelID: sharedOrigin.channelID)
       }
       self?.channels[message.channelID]?.receive(message)
     }
@@ -180,7 +178,7 @@ import TwitchSession
     cheermotes.apply(context: context)
     sharedChatChannels.apply(context: context)
 
-    for sourceID in retainedSharedChatUnresolvedChannelIDs() {
+    for sourceID in retainedSources {
       sharedChatChannels.ensureLoaded(channelID: sourceID)
     }
 
@@ -193,22 +191,6 @@ import TwitchSession
       for message in state.feed.messages {
         if let sourceID = message.source.sharedOrigin?.channelID, !sourceID.isEmpty {
           ids.insert(sourceID)
-        }
-      }
-    }
-    return ids
-  }
-
-  private func retainedSharedChatUnresolvedChannelIDs() -> Set<String> {
-    var ids: Set<String> = []
-    for state in channels.values {
-      for message in state.feed.messages {
-        if let origin = message.source.sharedOrigin,
-          !origin.channelID.isEmpty,
-          origin.channelDisplayName == nil,
-          origin.channelLogin == nil
-        {
-          ids.insert(origin.channelID)
         }
       }
     }

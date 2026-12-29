@@ -4,7 +4,7 @@ import TwitchIRC
 
 extension IncomingChatMessage {
   init(event: ChatEvent, message: Twitch.ChatMessage) {
-    let extracted = Self.extractDetails(event: event, message: message)
+    let extracted = Self.extractDetails(message: message)
 
     self.init(
       id: message.id,
@@ -38,19 +38,17 @@ extension IncomingChatMessage {
   }
 
   private static func extractDetails(
-    event: ChatEvent,
     message: Twitch.ChatMessage
   ) -> ExtractedDetails {
     switch message.details {
     case .irc(let irc):
-      return extractIRCDetails(event: event, message: message, irc: irc)
+      return extractIRCDetails(message: message, irc: irc)
     case .eventSub(let eventSub):
-      return extractEventSubDetails(event: event, message: message, eventSub: eventSub)
+      return extractEventSubDetails(message: message, eventSub: eventSub)
     }
   }
 
   private static func extractIRCDetails(
-    event: ChatEvent,
     message: Twitch.ChatMessage,
     irc: PrivateMessage
   ) -> ExtractedDetails {
@@ -66,12 +64,11 @@ extension IncomingChatMessage {
       highlight: extractIRCHighlight(irc),
       powerUp: extractIRCPowerUp(irc),
       bits: bits,
-      sharedOrigin: extractSharedOrigin(event: event, message: message, eventSub: nil)
+      sharedOrigin: extractSharedOrigin(message: message, eventSub: nil)
     )
   }
 
   private static func extractEventSubDetails(
-    event: ChatEvent,
     message: Twitch.ChatMessage,
     eventSub: ChannelChatMessageEvent
   ) -> ExtractedDetails {
@@ -87,7 +84,7 @@ extension IncomingChatMessage {
       highlight: extractEventSubHighlight(eventSub),
       powerUp: extractEventSubPowerUp(eventSub),
       bits: bits,
-      sharedOrigin: extractSharedOrigin(event: event, message: message, eventSub: eventSub)
+      sharedOrigin: extractSharedOrigin(message: message, eventSub: eventSub)
     )
   }
 
@@ -176,14 +173,12 @@ extension IncomingChatMessage {
   }
 
   private static func extractSharedOrigin(
-    event: ChatEvent,
     message: Twitch.ChatMessage,
     eventSub: ChannelChatMessageEvent?
   ) -> ChatSharedOrigin? {
     let isSourceOnly = (message.isSourceOnly ?? eventSub?.isSourceOnly) == true
     guard let sourceChannelID = message.sourceChannelID ?? eventSub?.sourceBroadcasterID,
-      !sourceChannelID.isEmpty,
-      sourceChannelID != event.channel.id || isSourceOnly
+      !sourceChannelID.isEmpty
     else { return nil }
 
     return ChatSharedOrigin(

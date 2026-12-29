@@ -40,8 +40,13 @@ struct ChatMessageRow: View {
       )
       : []
 
+    let sharedAvatarURL = message.source.sharedOrigin.flatMap {
+      sharedChatChannels.channel(for: $0.channelID)?.profileImageURL
+    }
+
     let badgeSnapshot = ChatBadgeRenderSnapshot(
       badges: resolvedBadges,
+      sharedAvatarURL: sharedAvatarURL,
       displayScale: displayScale,
       loader: imageLoader
     )
@@ -56,6 +61,7 @@ struct ChatMessageRow: View {
     let text = textCache.text(
       message: message,
       badges: resolvedBadges,
+      sharedAvatarURL: sharedAvatarURL,
       emotes: emotes,
       style: .init(
         emoteHeight: emoteHeight,
@@ -69,16 +75,10 @@ struct ChatMessageRow: View {
       )
     )
 
-    let sharedChannelName = message.source.sharedOrigin.flatMap { origin -> String? in
-      if let name = origin.channelDisplayName, !name.isEmpty { return name }
-      if let login = origin.channelLogin, !login.isEmpty { return login }
-      return sharedChatChannels.channel(for: origin.channelID)?.preferredName
-    }
     let decoration = ChatMessageRowDecoration(
       message: message,
       isMentioningCurrentUser: message.mentionsUser(login: currentUserLogin),
-      isReplyTarget: isReplyTarget,
-      sharedChannelName: sharedChannelName
+      isReplyTarget: isReplyTarget
     )
 
     VStack(alignment: .leading, spacing: 3) {

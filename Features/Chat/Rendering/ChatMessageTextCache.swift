@@ -19,6 +19,7 @@ final class ChatMessageTextCache {
   private struct Key: Equatable {
     let message: ChatMessage
     let badges: [ResolvedChatBadge]
+    let sharedAvatarURL: URL?
     let layout: EmoteTextLayout
     let style: Style
   }
@@ -29,12 +30,14 @@ final class ChatMessageTextCache {
   func text(
     message: ChatMessage,
     badges: [ResolvedChatBadge],
+    sharedAvatarURL: URL?,
     emotes: EmoteTextRenderSnapshot,
     style: Style
   ) -> Text {
     let key = Key(
       message: message,
       badges: badges,
+      sharedAvatarURL: sharedAvatarURL,
       layout: emotes.layout,
       style: style
     )
@@ -79,6 +82,18 @@ final class ChatMessageTextCache {
       time.font = .caption.monospacedDigit()
       time.foregroundColor = .secondary
       result = Text(time)
+    }
+
+    if key.message.source.sharedOrigin != nil {
+      let placeholder = Image(
+        size: CGSize(width: key.style.badgeSize, height: key.style.badgeSize),
+        label: Text("Shared Chat")
+      ) { _ in }
+      let avatarText = Text(placeholder)
+        .customAttribute(ChatSharedAvatarTextAttribute(url: key.sharedAvatarURL))
+      let separator = Text(verbatim: key.badges.isEmpty ? " " : "\u{2009}")
+      result = Text("\(result)\(avatarText)")
+      result = Text("\(result)\(separator)")
     }
 
     if !key.badges.isEmpty {

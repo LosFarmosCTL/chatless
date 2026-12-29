@@ -10,6 +10,10 @@ struct ChatBadgeTextAttribute: TextAttribute {
   let url: URL
 }
 
+struct ChatSharedAvatarTextAttribute: TextAttribute {
+  let url: URL?
+}
+
 struct ChatLinkTextAttribute: TextAttribute {
   let url: URL
 }
@@ -25,10 +29,15 @@ struct ChatBadgeRenderSnapshot {
 
   init(
     badges: [ResolvedChatBadge],
+    sharedAvatarURL: URL?,
     displayScale: CGFloat,
     loader: ImageLoader
   ) {
     var images: [URL: UIImage] = [:]
+
+    if let sharedAvatarURL, let image = loader.image(for: sharedAvatarURL) {
+      images[sharedAvatarURL] = image
+    }
 
     for badge in badges {
       let url = badge.definition.imageURL(for: displayScale)
@@ -59,6 +68,27 @@ struct ChatBadgeRenderSnapshot {
     }
   }
 
+  func drawCircularAvatar(
+    url: URL?,
+    in bounds: CGRect,
+    context: inout GraphicsContext,
+    resolvedImages: inout [URL: GraphicsContext.ResolvedImage]
+  ) {
+    let rect = squareRect(in: bounds, scale: 1)
+    let clipPath = Path(ellipseIn: rect)
+
+    if let url, let image = images[url] {
+      let resolved = resolvedImages[url] ?? context.resolve(Image(uiImage: image))
+      resolvedImages[url] = resolved
+      context.drawLayer { layer in
+        layer.clip(to: clipPath)
+        layer.draw(resolved, in: rect)
+      }
+    } else {
+      context.fill(clipPath, with: .color(.secondary.opacity(0.22)))
+    }
+  }
+
   private func squareRect(in bounds: CGRect, scale: CGFloat) -> CGRect {
     let side = min(bounds.width, bounds.height) * scale
     return CGRect(
@@ -80,6 +110,16 @@ struct ChatMessageTextRenderer: @MainActor TextRenderer {
     var resolvedBadges: [URL: GraphicsContext.ResolvedImage] = [:]
 
     emotes.draw(layout: layout, in: &context) { run, context in
+      if let sharedAvatar = run[ChatSharedAvatarTextAttribute.self] {
+        badges.drawCircularAvatar(
+          url: sharedAvatar.url,
+          in: run.typographicBounds.rect,
+          context: &context,
+          resolvedImages: &resolvedBadges
+        )
+        return
+      }
+
       if let badgeAttribute = run[ChatBadgeTextAttribute.self] {
         let bounds = run.typographicBounds.rect
         regions.append(InlineHitRegion(value: .badge(badgeAttribute.badge), rect: bounds))
