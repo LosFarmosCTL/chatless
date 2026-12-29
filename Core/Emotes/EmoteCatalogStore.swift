@@ -4,7 +4,6 @@ import Foundation
 public final class EmoteCatalogStore {
   public var onUpdate: (@MainActor (EmoteCatalogUpdate) -> Void)?
 
-  let snapshots: any EmoteSnapshotStoring
   let live: EmoteLiveConnectionCoordinator
   let load: EmoteProviders.Loader
 
@@ -27,14 +26,12 @@ public final class EmoteCatalogStore {
   private var refreshTask: Task<Void, Never>?
 
   public convenience init() {
-    self.init(snapshots: EmoteSnapshotStore())
+    self.init(load: { try await EmoteProviders.load($0) })
   }
 
   init(
-    snapshots: any EmoteSnapshotStoring,
     load: @escaping EmoteProviders.Loader = { try await EmoteProviders.load($0) }
   ) {
-    self.snapshots = snapshots
     live = EmoteLiveConnectionCoordinator()
     self.load = load
   }
@@ -82,12 +79,9 @@ public final class EmoteCatalogStore {
 
     guard isSceneActive, !catalogs.channelIDs.isEmpty else { return }
 
-    refreshTask = Task { [weak self, snapshots] in
-      let cached = await snapshots.loadAll()
-      guard !Task.isCancelled else { return }
+    prepareCatalogs(reason: reason)
 
-      self?.prepareCatalogs(cached: cached, reason: reason)
-
+    refreshTask = Task { [weak self] in
       while !Task.isCancelled {
         do {
           try await Task.sleep(for: .seconds(60))

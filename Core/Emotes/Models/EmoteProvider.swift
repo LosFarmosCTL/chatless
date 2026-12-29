@@ -1,6 +1,6 @@
 import Foundation
 
-public enum EmoteProvider: String, Codable, CaseIterable, Sendable {
+public enum EmoteProvider: String, CaseIterable, Sendable {
   case twitch
   case betterTTV
   case frankerFaceZ

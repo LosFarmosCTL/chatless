@@ -1,16 +1,16 @@
 import Foundation
 
-public enum EmoteTheme: String, Codable, Hashable, Sendable {
+public enum EmoteTheme: String, Hashable, Sendable {
   case dark
   case light
 }
 
-public enum EmoteKind: String, Codable, Hashable, Sendable {
+public enum EmoteKind: String, Hashable, Sendable {
   case emote
   case cheermote
 }
 
-public struct EmoteDefinition: Codable, Hashable, Identifiable, Sendable {
+public struct EmoteDefinition: Hashable, Identifiable, Sendable {
   public let id: EmoteID
   public let name: String
   public let kind: EmoteKind
@@ -32,18 +32,6 @@ public struct EmoteDefinition: Codable, Hashable, Identifiable, Sendable {
     self.variants = Self.sorted(variants)
     self.lightVariants = lightVariants.map(Self.sorted)
     self.isZeroWidth = isZeroWidth
-  }
-
-  public init(from decoder: Decoder) throws {
-    let container = try decoder.container(keyedBy: CodingKeys.self)
-    id = try container.decode(EmoteID.self, forKey: .id)
-    name = try container.decode(String.self, forKey: .name)
-    kind = try container.decodeIfPresent(EmoteKind.self, forKey: .kind) ?? .emote
-    variants = Self.sorted(try container.decode([EmoteAssetVariant].self, forKey: .variants))
-    lightVariants = try container.decodeIfPresent(
-      [EmoteAssetVariant].self, forKey: .lightVariants
-    ).map(Self.sorted)
-    isZeroWidth = try container.decode(Bool.self, forKey: .isZeroWidth)
   }
 
   public func variants(for theme: EmoteTheme) -> [EmoteAssetVariant] {

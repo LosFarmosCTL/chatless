@@ -3,7 +3,7 @@ import Observation
 import Twitch
 import TwitchSession
 
-struct SharedChatChannelInfo: Codable, Hashable, Sendable {
+struct SharedChatChannelInfo: Hashable, Sendable {
   let id: String
   let login: String
   let displayName: String

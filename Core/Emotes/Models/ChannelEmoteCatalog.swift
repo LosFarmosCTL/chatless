@@ -1,6 +1,6 @@
 import Foundation
 
-public struct ChannelEmoteCatalog: Codable, Equatable, Sendable {
+public struct ChannelEmoteCatalog: Equatable, Sendable {
   public let channelID: String
   public let definitionsByName: [String: EmoteDefinition]
   public let revision: UInt64

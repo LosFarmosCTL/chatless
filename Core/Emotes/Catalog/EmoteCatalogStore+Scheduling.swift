@@ -72,13 +72,12 @@ extension EmoteCatalogStore {
       let index = pending.firstIndex(where: { refreshes[$0]?.task == nil })
     {
       let key = pending.remove(at: index)
-      refreshes[key]?.task = Task { [weak self, load, snapshots] in
+      refreshes[key]?.task = Task { [weak self, load] in
         let snapshot = await EmoteProviders.fetch(key, using: load)
 
         if !Task.isCancelled, self?.pending.contains(key) == false, let snapshot {
           self?.catalogs.apply(snapshot)
           self?.queuePublication(key.channels(in: self?.catalogs.channelIDs ?? []), reason: .live)
-          await snapshots.save(snapshot)
         }
 
         self?.finish(key, cancelled: Task.isCancelled)

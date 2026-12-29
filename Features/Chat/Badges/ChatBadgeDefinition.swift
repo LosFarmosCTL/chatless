@@ -2,12 +2,12 @@ import CoreGraphics
 import Foundation
 import Twitch
 
-struct ChatBadgeKey: Codable, Hashable, Sendable {
+struct ChatBadgeKey: Hashable, Sendable {
   let setID: String
   let version: String
 }
 
-struct ChatBadgeDefinition: Codable, Hashable, Identifiable, Sendable {
+struct ChatBadgeDefinition: Hashable, Identifiable, Sendable {
   let setID: String
   let version: String
   let title: String

@@ -1,8 +1,7 @@
 import Foundation
 
 extension EmoteCatalogStore {
-  func prepareCatalogs(cached: [ProviderCatalogSnapshot], reason: EmoteCatalogUpdateReason) {
-    catalogs.restore(cached)
+  func prepareCatalogs(reason: EmoteCatalogUpdateReason) {
     queuePublication(catalogs.channelIDs, reason: .initial)
     enqueueRefresh(reason: reason)
     liveSubscriptions = catalogs.liveSubscriptions

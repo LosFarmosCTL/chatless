@@ -2,7 +2,7 @@ import Emotes
 import Foundation
 import Twitch
 
-struct ChatCheermoteTier: Codable, Hashable, Sendable {
+struct ChatCheermoteTier: Hashable, Sendable {
   let id: String
   let minBits: Int
   let colorHex: String
@@ -63,7 +63,7 @@ struct ChatCheermoteTier: Codable, Hashable, Sendable {
   }
 }
 
-struct ChatCheermote: Codable, Hashable, Sendable {
+struct ChatCheermote: Hashable, Sendable {
   let prefix: String
   let tiers: [ChatCheermoteTier]
 
