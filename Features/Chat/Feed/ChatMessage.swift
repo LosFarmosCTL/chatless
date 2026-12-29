@@ -51,10 +51,6 @@ struct ChatMessage: Equatable, Identifiable, Sendable {
 
   var authorColorHex: String? { source.authorColorHex }
 
-  var colorFallbackSeed: String {
-    source.authorID.isEmpty ? source.authorLogin : source.authorID
-  }
-
   var accessibilityText: String {
     var parts: [String] = []
 

@@ -43,11 +43,10 @@ final class ChatMessageTextCache {
 
     cachedKey = key
 
-    let authorColor = Color.chatUsernameColor(
-      hex: message.authorColorHex,
-      fallbackSeed: message.colorFallbackSeed,
-      colorScheme: style.colorScheme
-    )
+    let authorColor =
+      message.authorColorHex.flatMap {
+        Color.readableColor(hex: $0, colorScheme: style.colorScheme)
+      } ?? .secondary
 
     var result = prefixText(for: key, authorColor: authorColor)
 
