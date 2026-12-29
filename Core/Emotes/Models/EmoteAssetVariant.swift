@@ -1,6 +1,6 @@
 import Foundation
 
-public struct EmoteAssetVariant: Codable, Hashable, Identifiable, Sendable {
+public struct EmoteAssetVariant: Hashable, Identifiable, Sendable {
   public let url: URL
   public let pixelWidth: Int
   public let pixelHeight: Int

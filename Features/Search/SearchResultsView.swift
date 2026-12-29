@@ -1,4 +1,5 @@
 import Chat
+import ImageLoading
 import SwiftUI
 import Twitch
 
@@ -116,6 +117,7 @@ struct SearchResultsView: View {
     onResultAction: { _ in }
   )
   .environment(ChannelStore())
+  .environment(ImageLoader())
 }
 
 #Preview("Loading") {
@@ -141,4 +143,5 @@ struct SearchResultsView: View {
     onResultAction: { _ in }
   )
   .environment(ChannelStore())
+  .environment(ImageLoader())
 }

@@ -1,10 +1,12 @@
 import Auth
 import AuthenticationServices
+import ImageLoading
 import SwiftData
 import SwiftUI
 
 public struct AccountToolbarItem: ToolbarContent {
   @Environment(\.webAuthenticationSession) private var webAuthenticationSession
+  @Environment(\.displayScale) private var displayScale
 
   @Environment(AuthenticationStore.self) private var auth
   @Environment(LoginService.self) private var loginService
@@ -27,6 +29,25 @@ public struct AccountToolbarItem: ToolbarContent {
   }
 
   private func login() { Task { await loginService.login(using: webAuthenticationSession) } }
+
+  private func circularMenuAvatar(from image: Image) -> Image {
+    // HACK: SwiftUIs native image rendering inside of a toolbar menu doesn't allow
+    // for the image to be clipped, so we have to render the clipped shape manually.
+    let renderer = ImageRenderer(
+      content:
+        image
+        .resizable()
+        .scaledToFill()
+        .frame(width: 24, height: 24)
+        .clipShape(.circle)
+    )
+    renderer.scale = displayScale
+
+    if let uiImage = renderer.uiImage {
+      return Image(uiImage: uiImage).renderingMode(.original)
+    }
+    return image
+  }
 
   public var body: some ToolbarContent {
     ToolbarItem(id: "account", placement: self.placement) {
@@ -52,18 +73,8 @@ public struct AccountToolbarItem: ToolbarContent {
           Picker("Account", selection: accountBinding) {
             ForEach(accounts) { account in
               Button(action: {}) {
-                AsyncImage(url: account.profileImageURL) { image in
-                  // HACK: SwiftUIs native image rendering inside of a toolbar menu doesn't allow
-                  // for the image to be clipped, so we have to render the clipped shape manually.
-                  let renderer = ImageRenderer(
-                    content: image.clipShape(.circle))
-
-                  if let uiImage = renderer.uiImage {
-                    Image(uiImage: uiImage)
-                      .renderingMode(.original)
-                  } else {
-                    image
-                  }
+                RemoteImage(url: account.profileImageURL) { image in
+                  circularMenuAvatar(from: image)
                 } placeholder: {
                   ProgressView()
                 }
@@ -95,7 +106,7 @@ public struct AccountToolbarItem: ToolbarContent {
         if isLoading {
           ProgressView()
         } else if let profile = auth.activeAccount?.profile {
-          AsyncImage(url: profile.profileImageURL) { image in
+          RemoteImage(url: profile.profileImageURL) { image in
             image.resizable().scaledToFill()
               .clipShape(Circle())
           } placeholder: {

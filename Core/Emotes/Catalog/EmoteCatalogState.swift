@@ -27,12 +27,6 @@ struct EmoteCatalogState {
     updates[channelID] ?? .init(catalog: .init(channelID: channelID), reason: .initial)
   }
 
-  mutating func restore(_ cached: [ProviderCatalogSnapshot]) {
-    for snapshot in cached where snapshots[snapshot.key] == nil {
-      apply(snapshot)
-    }
-  }
-
   mutating func apply(_ snapshot: ProviderCatalogSnapshot) {
     if case .channel(let id) = snapshot.key.scope, !channelIDs.contains(id) { return }
 

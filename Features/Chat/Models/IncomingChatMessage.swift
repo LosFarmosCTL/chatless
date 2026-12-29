@@ -1,62 +1,72 @@
 import Foundation
 import Twitch
 
-public struct IncomingChatMessage: Equatable, Identifiable, Sendable {
-  public let id: String
-  public let channelID: String
+struct ChatReplyContext: Equatable, Sendable {
+  let parentMessageID: String
+  let parentUserLogin: String?
+  let parentDisplayName: String?
+  let parentMessageBody: String?
 
-  public let authorID: String
-  public let authorLogin: String
-  public let authorDisplayName: String
-  public let authorColorHex: String?
+  var parentAuthorName: String {
+    if let parentDisplayName, !parentDisplayName.isEmpty {
+      return parentDisplayName
+    }
+    return parentUserLogin ?? ""
+  }
+}
 
-  public let badges: [ChatBadge]
+enum ChatMessageHighlight: Equatable, Sendable {
+  case highlightedMessage
+  case subOnlyBypass
+  case customReward(id: String)
+}
 
-  public let sentAt: Date?
-  public let rawText: String
-  public let isAction: Bool
+enum ChatMessagePowerUp: Equatable, Sendable {
+  case gigantifiedEmote
+  case messageEffect(animationID: String?)
+}
 
-  public let twitchEmotes: [ChatEmote]
+struct ChatSharedOrigin: Equatable, Sendable {
+  let channelID: String
+  let badges: [ChatBadge]
+}
 
-  public init(
-    id: String,
-    channelID: String,
-    authorID: String,
-    authorLogin: String,
-    authorDisplayName: String,
-    authorColorHex: String? = nil,
-    badges: [ChatBadge] = [],
-    sentAt: Date? = nil,
-    rawText: String,
-    isAction: Bool = false,
-    twitchEmotes: [ChatEmote] = []
-  ) {
-    self.id = id
-    self.channelID = channelID
-    self.authorID = authorID
-    self.authorLogin = authorLogin
-    self.authorDisplayName = authorDisplayName
-    self.authorColorHex = authorColorHex
-    self.badges = badges
-    self.sentAt = sentAt
-    self.rawText = rawText
-    self.isAction = isAction
-    self.twitchEmotes = twitchEmotes
+struct IncomingChatMessage: Equatable, Identifiable, Sendable {
+  let id: String
+  let channelID: String
+
+  let authorID: String
+  let authorLogin: String
+  let authorDisplayName: String
+  let authorColorHex: String?
+
+  let badges: [ChatBadge]
+
+  let sentAt: Date?
+  let rawText: String
+  let isAction: Bool
+
+  let twitchEmotes: [ChatEmote]
+
+  let reply: ChatReplyContext?
+  let isFirstMessage: Bool
+  let isReturningChatter: Bool
+  let highlight: ChatMessageHighlight?
+  let powerUp: ChatMessagePowerUp?
+  let bits: Int?
+  let sharedOrigin: ChatSharedOrigin?
+
+  var effectiveBadges: [ChatBadge] {
+    if let sharedOrigin, !sharedOrigin.badges.isEmpty {
+      return sharedOrigin.badges
+    }
+    return badges
   }
 
-  init(event: ChatEvent, message: Twitch.ChatMessage) {
-    self.init(
-      id: message.id,
-      channelID: event.channel.id,
-      authorID: message.author.id ?? "",
-      authorLogin: message.author.login ?? "",
-      authorDisplayName: message.author.displayName ?? "",
-      authorColorHex: message.color,
-      badges: message.badges,
-      sentAt: event.timestamp,
-      rawText: message.text,
-      isAction: message.isAction,
-      twitchEmotes: message.emotes
-    )
+  var badgeChannelID: String {
+    if let sharedOrigin, !sharedOrigin.badges.isEmpty {
+      return sharedOrigin.channelID
+    }
+    return channelID
   }
 }

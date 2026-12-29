@@ -15,6 +15,12 @@ public final class ChatPreferences {
     }
   }
 
+  public var showBadges: Bool {
+    didSet {
+      defaults.set(showBadges, forKey: Self.showBadgesKey)
+    }
+  }
+
   public var emoteHeight: Int {
     didSet {
       emoteHeight = Self.clampedEmoteHeight(emoteHeight)
@@ -27,6 +33,9 @@ public final class ChatPreferences {
     self.showTimestamps =
       defaults.object(forKey: Self.showTimestampsKey) as? Bool
       ?? true
+    self.showBadges =
+      defaults.object(forKey: Self.showBadgesKey) as? Bool
+      ?? true
     self.emoteHeight = Self.clampedEmoteHeight(
       defaults.object(forKey: Self.emoteHeightKey) as? Int ?? Self.defaultEmoteHeight
     )
@@ -34,6 +43,7 @@ public final class ChatPreferences {
 
   public func reset() {
     showTimestamps = true
+    showBadges = true
     emoteHeight = Self.defaultEmoteHeight
   }
 
@@ -42,5 +52,6 @@ public final class ChatPreferences {
   }
 
   private static let showTimestampsKey = "preferences.chat.showTimestamps"
+  private static let showBadgesKey = "preferences.chat.showBadges"
   private static let emoteHeightKey = "preferences.chat.emoteHeight"
 }

@@ -10,21 +10,18 @@ public struct EmoteTextRenderSnapshot {
   // Change renderer identity without letting retained snapshots pin decoded images.
   private let frameIdentities: [EmoteRenderKey: ObjectIdentifier]
   private let emoteHeight: CGFloat
-  private let hitMap: EmoteHitMap
 
   init(
     assets: [EmoteRenderKey: EmoteAssetRecord],
     keysByDefinition: [EmoteDefinition: EmoteRenderKey],
     layout: EmoteTextLayout,
-    emoteHeight: CGFloat,
-    hitMap: EmoteHitMap
+    emoteHeight: CGFloat
   ) {
     self.assets = assets
     self.keysByDefinition = keysByDefinition
     frameIdentities = assets.compactMapValues { $0.currentImage.map(ObjectIdentifier.init) }
     self.layout = layout
     self.emoteHeight = emoteHeight
-    self.hitMap = hitMap
   }
 
   public func text(for occurrence: EmoteOccurrence) -> Text {
@@ -48,11 +45,11 @@ public struct EmoteTextRenderSnapshot {
   public func draw(
     layout: Text.Layout,
     in context: inout GraphicsContext,
+    onEmoteHit: (EmoteDefinition, CGRect) -> Void = { _, _ in },
     fallback: (Text.Layout.Run, inout GraphicsContext) -> Void
   ) {
     _ = frameIdentities
     var resolvedImages: [EmoteRenderKey: GraphicsContext.ResolvedImage] = [:]
-    var hitRegions: [EmoteHitRegion] = []
 
     for line in layout {
       for run in line {
@@ -62,7 +59,7 @@ public struct EmoteTextRenderSnapshot {
         }
 
         let bounds = run.typographicBounds.rect
-        hitRegions.append(EmoteHitRegion(definition: attribute.definition, rect: bounds))
+        onEmoteHit(attribute.definition, bounds)
         var drewBase = false
 
         for (index, key) in attribute.keys.enumerated() {
@@ -98,8 +95,6 @@ public struct EmoteTextRenderSnapshot {
         }
       }
     }
-
-    hitMap.replaceRegionsIfNeeded(hitRegions)
   }
 
   private func drawPlaceholder(in bounds: CGRect, context: inout GraphicsContext) {

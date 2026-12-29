@@ -1,3 +1,4 @@
+import Auth
 import EmoteRendering
 import Emotes
 import Shared
@@ -5,10 +6,12 @@ import SwiftUI
 
 struct ChatFeedView: View {
   @Environment(AppPreferences.self) private var preferences
+  @Environment(AuthenticationStore.self) private var auth
   @ScaledMetric(relativeTo: .body) private var emoteHeightScale = 1.0
 
   @State private var visibilityScope = UUID()
   @State private var presentedEmote: EmoteDefinition?
+  @State private var presentedBadge: ResolvedChatBadge?
 
   let feed: ChatFeedStore
   let replyingToMessageID: String?
@@ -20,10 +23,12 @@ struct ChatFeedView: View {
         ForEach(feed.messages) { message in
           ChatMessageRow(
             message: message,
+            currentUserLogin: auth.activeAccount?.profile.login,
             emoteHeight: emoteHeight,
             visibilityScope: visibilityScope,
             isReplyTarget: message.id == replyingToMessageID,
             onEmoteTap: { presentedEmote = $0 },
+            onBadgeTap: { presentedBadge = $0 },
             onReply: onReply
           )
         }
@@ -36,6 +41,10 @@ struct ChatFeedView: View {
     .background(.background)
     .sheet(item: $presentedEmote) { emote in
       EmoteDetailSheet(emote: emote)
+        .presentationDragIndicator(.visible)
+    }
+    .sheet(item: $presentedBadge) { badge in
+      ChatBadgeDetailSheet(badge: badge)
         .presentationDragIndicator(.visible)
     }
   }

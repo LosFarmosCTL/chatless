@@ -1,6 +1,6 @@
 import Foundation
 
-public struct EmoteID: Codable, Hashable, Sendable {
+public struct EmoteID: Hashable, Sendable {
   public let provider: EmoteProvider
   public let value: String
 
@@ -10,7 +10,7 @@ public struct EmoteID: Codable, Hashable, Sendable {
   }
 }
 
-public struct EmoteAssetKey: Codable, Hashable, Sendable {
+public struct EmoteAssetKey: Hashable, Sendable {
   public let emoteID: EmoteID
   public let variantURL: URL
 

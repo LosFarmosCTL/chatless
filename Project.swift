@@ -55,6 +55,7 @@ let project = Project(
         .target(name: "Auth"),
         .target(name: "TwitchSession"),
         .target(name: "EmoteRendering"),
+        .target(name: "ImageLoading"),
         .target(name: "Settings"),
         .external(name: "Twitch"),
 
@@ -109,7 +110,13 @@ let project = Project(
       bundleId: "app.chatless.Chatless.EmoteRendering",
       sources: ["Core/EmoteRendering/**/*.swift"],
       resources: ["Resources/EmoteRendering/**"],
-      dependencies: [.target(name: "Emotes"), .external(name: "SDWebImage")],
+      dependencies: [.target(name: "Emotes"), .external(name: "SDWebImage")]
+    ),
+    .module(
+      name: "ImageLoading",
+      bundleId: "app.chatless.Chatless.ImageLoading",
+      sources: ["Core/ImageLoading/**/*.swift"],
+      dependencies: [.external(name: "SDWebImage")],
       includeShared: false
     ),
 
@@ -122,6 +129,7 @@ let project = Project(
       resources: ["Resources/Account/**"],
       dependencies: [
         .target(name: "Auth"),
+        .target(name: "ImageLoading"),
         .external(name: "Twitch"),
       ]
     ),
@@ -134,8 +142,10 @@ let project = Project(
         .target(name: "TwitchSession"),
         .target(name: "Auth"),
         .external(name: "Twitch"),
+        .external(name: "TwitchIRC"),
         .target(name: "Emotes"),
         .target(name: "EmoteRendering"),
+        .target(name: "ImageLoading"),
       ]
     ),
     .module(
@@ -152,6 +162,7 @@ let project = Project(
       dependencies: [
         .target(name: "TwitchSession"),
         .target(name: "Chat"),
+        .target(name: "ImageLoading"),
         .external(name: "Twitch"),
       ]
     ),
@@ -160,6 +171,29 @@ let project = Project(
       bundleId: "app.chatless.Chatless.Settings",
       sources: ["Features/Settings/**/*.swift"],
       resources: ["Resources/Settings/**"],
+    ),
+
+    // MARK: Test Targets
+
+    .testModule(
+      name: "SharedTests",
+      bundleId: "app.chatless.Chatless.SharedTests",
+      sources: ["Tests/SharedTests/**/*.swift"],
+      dependencies: [
+        .target(name: "Shared")
+      ]
+    ),
+    .testModule(
+      name: "ChatTests",
+      bundleId: "app.chatless.Chatless.ChatTests",
+      sources: ["Tests/ChatTests/**/*.swift"],
+      dependencies: [
+        .target(name: "Chat"),
+        .target(name: "Emotes"),
+        .target(name: "Shared"),
+        .external(name: "Twitch"),
+        .external(name: "TwitchIRC"),
+      ]
     ),
 
   ],

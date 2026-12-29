@@ -8,6 +8,7 @@ import os
 @MainActor
 @Observable public final class EmotePlaybackCoordinator {
   public let diagnostics: EmoteRenderDiagnostics
+  public private(set) var theme: EmoteTheme = .dark
 
   @ObservationIgnored let consumers = EmoteConsumerRegistry()
   @ObservationIgnored let loader = EmoteAssetLoader()
@@ -101,6 +102,12 @@ import os
     policy.animatedEmotesEnabled = enabled
     refreshActiveEmotes()
     updateClock()
+  }
+
+  public func setTheme(_ theme: EmoteTheme) {
+    guard self.theme != theme else { return }
+
+    self.theme = theme
   }
 
   public func clearMemory() {

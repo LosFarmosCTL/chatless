@@ -1,4 +1,5 @@
 import Chat
+import ImageLoading
 import SwiftUI
 import Twitch
 
@@ -55,6 +56,7 @@ struct TwitchResultView: View {
         title: "Future Game Show!", startedAt: .now))
   }
   .listStyle(.plain)
+  .environment(ImageLoader())
 }
 
 #Preview("Live") {
@@ -74,4 +76,5 @@ struct TwitchResultView: View {
         title: "Future Game Show!", startedAt: .now))
   }
   .listStyle(.plain)
+  .environment(ImageLoader())
 }

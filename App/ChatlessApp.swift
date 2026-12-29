@@ -2,6 +2,7 @@ import Account
 import Auth
 import Chat
 import EmoteRendering
+import ImageLoading
 import Shared
 import SwiftData
 import SwiftUI
@@ -13,6 +14,7 @@ struct ChatlessApp: App {
 
   @State private var preferences = AppPreferences()
   @State private var emotePlayback = EmotePlaybackCoordinator()
+  @State private var imageLoader = ImageLoader()
 
   @State private var router: AppRouter
 
@@ -55,6 +57,7 @@ struct ChatlessApp: App {
         .environment(router)
         .environment(preferences)
         .environment(emotePlayback)
+        .environment(imageLoader)
 
         .environment(authenticationStore)
         .environment(loginService)

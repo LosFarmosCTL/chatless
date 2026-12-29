@@ -5,12 +5,21 @@ import Observation
 @Observable final class ChatFeedStore {
   private(set) var messages: [ChatMessage] = []
   private(set) var catalog: ChannelEmoteCatalog
-  @ObservationIgnored private let parser = EmoteMessageParser()
+  private(set) var cheermotes: ChannelCheermoteCatalog
+  @ObservationIgnored private let parser = ChatMessageParser()
   @ObservationIgnored private var messageIDs: Set<String> = []
+  @ObservationIgnored private var reparseTask: Task<Void, Never>?
+  @ObservationIgnored private var needsFullReparse = false
+
   private static let historyLimit = 1_000
 
   init(channelID: String) {
     catalog = ChannelEmoteCatalog(channelID: channelID)
+    cheermotes = ChannelCheermoteCatalog(channelID: channelID)
+  }
+
+  isolated deinit {
+    reparseTask?.cancel()
   }
 
   func receive(_ source: IncomingChatMessage) {
@@ -36,19 +45,60 @@ import Observation
         || previous.isComplete != catalog.isComplete
     else { return }
 
-    // Preserve receipt-time interpretation on ordinary live changes. Reconciliation
-    // intentionally follows the historical policy agreed in the architecture review.
-    for index in messages.indices
-    where messages[index].isProvisional || update.reason == .reconciliation {
-      let replacement = makeMessage(messages[index].source)
+    scheduleReparse(full: update.reason == .reconciliation)
+  }
 
-      if messages[index] != replacement {
-        messages[index] = replacement
+  func apply(_ cheermoteCatalog: ChannelCheermoteCatalog) {
+    guard cheermoteCatalog.channelID == catalog.channelID else { return }
+
+    let previous = cheermotes
+    cheermotes = cheermoteCatalog
+
+    guard
+      previous.cheermotesByPrefix != cheermoteCatalog.cheermotesByPrefix
+        || previous.isComplete != cheermoteCatalog.isComplete
+    else { return }
+
+    scheduleReparse()
+  }
+
+  private func scheduleReparse(full: Bool = false) {
+    needsFullReparse = needsFullReparse || full
+    reparseTask?.cancel()
+    reparseTask = nil
+
+    let sources = messages.compactMap { message -> IncomingChatMessage? in
+      (needsFullReparse || message.hasProvisionalEmotes || message.hasProvisionalCheermotes)
+        ? message.source : nil
+    }
+    guard !sources.isEmpty else {
+      needsFullReparse = false
+      return
+    }
+
+    let currentCatalog = catalog
+    let currentCheermotes = cheermotes
+    reparseTask = Task { [weak self] in
+      let reparsed = await ChatMessageParser.parseBatch(
+        sources: sources,
+        emoteCatalog: currentCatalog,
+        cheermoteCatalog: currentCheermotes
+      )
+
+      guard let self, !Task.isCancelled else { return }
+
+      let byID = Dictionary(uniqueKeysWithValues: reparsed.map { ($0.id, $0) })
+      for index in messages.indices {
+        if let replacement = byID[messages[index].id], messages[index] != replacement {
+          messages[index] = replacement
+        }
       }
+      reparseTask = nil
+      needsFullReparse = false
     }
   }
 
   private func makeMessage(_ source: IncomingChatMessage) -> ChatMessage {
-    ChatMessage(source: source, catalog: catalog, parser: parser)
+    ChatMessage(source: source, catalog: catalog, cheermotes: cheermotes, parser: parser)
   }
 }
