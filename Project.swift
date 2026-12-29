@@ -173,6 +173,29 @@ let project = Project(
       resources: ["Resources/Settings/**"],
     ),
 
+    // MARK: Test Targets
+
+    .testModule(
+      name: "SharedTests",
+      bundleId: "app.chatless.Chatless.SharedTests",
+      sources: ["Tests/SharedTests/**/*.swift"],
+      dependencies: [
+        .target(name: "Shared")
+      ]
+    ),
+    .testModule(
+      name: "ChatTests",
+      bundleId: "app.chatless.Chatless.ChatTests",
+      sources: ["Tests/ChatTests/**/*.swift"],
+      dependencies: [
+        .target(name: "Chat"),
+        .target(name: "Emotes"),
+        .target(name: "Shared"),
+        .external(name: "Twitch"),
+        .external(name: "TwitchIRC"),
+      ]
+    ),
+
   ],
   additionalFiles: [
     "README.md",
