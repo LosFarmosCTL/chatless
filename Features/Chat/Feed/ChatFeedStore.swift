@@ -5,12 +5,14 @@ import Observation
 @Observable final class ChatFeedStore {
   private(set) var messages: [ChatMessage] = []
   private(set) var catalog: ChannelEmoteCatalog
-  @ObservationIgnored private let parser = EmoteMessageParser()
+  private(set) var cheermotes: ChannelCheermoteCatalog
+  @ObservationIgnored private let parser = ChatMessageParser()
   @ObservationIgnored private var messageIDs: Set<String> = []
   private static let historyLimit = 1_000
 
   init(channelID: String) {
     catalog = ChannelEmoteCatalog(channelID: channelID)
+    cheermotes = ChannelCheermoteCatalog(channelID: channelID)
   }
 
   func receive(_ source: IncomingChatMessage) {
@@ -48,7 +50,24 @@ import Observation
     }
   }
 
+  func apply(_ cheermoteCatalog: ChannelCheermoteCatalog) {
+    guard cheermoteCatalog.channelID == catalog.channelID else { return }
+
+    let previous = cheermotes
+    cheermotes = cheermoteCatalog
+
+    guard previous.cheermotesByPrefix != cheermoteCatalog.cheermotesByPrefix else { return }
+
+    for index in messages.indices where (messages[index].source.bits ?? 0) > 0 {
+      let replacement = makeMessage(messages[index].source)
+
+      if messages[index] != replacement {
+        messages[index] = replacement
+      }
+    }
+  }
+
   private func makeMessage(_ source: IncomingChatMessage) -> ChatMessage {
-    ChatMessage(source: source, catalog: catalog, parser: parser)
+    ChatMessage(source: source, catalog: catalog, cheermotes: cheermotes, parser: parser)
   }
 }

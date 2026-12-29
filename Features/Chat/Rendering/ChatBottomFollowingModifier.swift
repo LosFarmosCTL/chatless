@@ -8,24 +8,48 @@ extension View {
 
 private struct ChatBottomFollowingModifier: ViewModifier {
   @State private var isFollowingBottom = true
-  @State private var scrollPosition = ScrollPosition(idType: String.self, edge: .bottom)
+  @State private var isUserScrolling = false
+  @State private var scrollPosition = ScrollPosition(edge: .bottom)
 
   let latestEntryID: String?
 
   func body(content: Content) -> some View {
     content
       .defaultScrollAnchor(.bottom)
-      .defaultScrollAnchor(.bottom, for: .sizeChanges)
+      .defaultScrollAnchor(isFollowingBottom ? .bottom : nil, for: .sizeChanges)
       .scrollPosition($scrollPosition)
+      .onScrollPhaseChange { oldPhase, newPhase, context in
+        isUserScrolling =
+          newPhase == .tracking || newPhase == .interacting || newPhase == .decelerating
+
+        if newPhase == .idle,
+          oldPhase == .tracking || oldPhase == .interacting || oldPhase == .decelerating
+        {
+          isFollowingBottom = Self.isAtBottom(context.geometry)
+        }
+      }
       .onScrollGeometryChange(for: Bool.self) { geometry in
-        geometry.visibleRect.maxY >= geometry.contentSize.height - 1
-      } action: { _, isAtBottom in
-        isFollowingBottom = isAtBottom
+        Self.isAtBottom(geometry)
+      } action: { _, atBottom in
+        if atBottom {
+          isFollowingBottom = true
+        } else if isUserScrolling {
+          isFollowingBottom = false
+        }
       }
       .onChange(of: latestEntryID) { oldID, newID in
         guard newID != nil, isFollowingBottom || oldID == nil else { return }
 
         scrollPosition.scrollTo(edge: .bottom)
       }
+  }
+
+  private static func isAtBottom(_ geometry: ScrollGeometry) -> Bool {
+    let maxOffsetY = max(
+      -geometry.contentInsets.top,
+      geometry.contentSize.height + geometry.contentInsets.bottom
+        - geometry.containerSize.height
+    )
+    return (maxOffsetY - geometry.contentOffset.y) <= 16
   }
 }

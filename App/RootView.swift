@@ -10,6 +10,7 @@ struct RootView: View {
   @Environment(AppPreferences.self) private var preferences
   @Environment(EmotePlaybackCoordinator.self) private var emotePlayback
   @Environment(\.scenePhase) private var scenePhase
+  @Environment(\.colorScheme) private var colorScheme
   @Environment(\.accessibilityPlayAnimatedImages) private var playAnimatedImages
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -38,6 +39,9 @@ struct RootView: View {
       }
       .task(id: animatedEmotesEnabled) {
         emotePlayback.setAnimatedEmotesEnabled(animatedEmotesEnabled)
+      }
+      .onChange(of: colorScheme, initial: true) { _, newScheme in
+        emotePlayback.setTheme(newScheme == .light ? .light : .dark)
       }
       .task(every: .seconds(60), isBusy: $isRefreshing) { await refreshChannels() }
   }

@@ -1,4 +1,5 @@
 import EmoteRendering
+import Emotes
 import Shared
 import SwiftUI
 
@@ -6,13 +7,18 @@ import SwiftUI
 final class ChatMessageTextCache {
   struct Style: Equatable {
     let emoteHeight: CGFloat
+    let badgeSize: CGFloat
     let showTimestamps: Bool
+    let displayScale: CGFloat
+    let colorScheme: ColorScheme
+    let currentUserLogin: String?
     let locale: Locale
     let timeZone: TimeZone
   }
 
   private struct Key: Equatable {
     let message: ChatMessage
+    let badges: [ResolvedChatBadge]
     let layout: EmoteTextLayout
     let style: Style
   }
@@ -22,11 +28,13 @@ final class ChatMessageTextCache {
 
   func text(
     message: ChatMessage,
+    badges: [ResolvedChatBadge],
     emotes: EmoteTextRenderSnapshot,
     style: Style
   ) -> Text {
     let key = Key(
       message: message,
+      badges: badges,
       layout: emotes.layout,
       style: style
     )
@@ -35,40 +43,134 @@ final class ChatMessageTextCache {
 
     cachedKey = key
 
-    var result = Text(authorPrefix(for: key))
+    let authorColor = Color.chatUsernameColor(
+      hex: message.authorColorHex,
+      fallbackSeed: message.colorFallbackSeed,
+      colorScheme: style.colorScheme
+    )
+
+    var result = prefixText(for: key, authorColor: authorColor)
 
     for segment in message.content.segments {
-      let next: Text
-
-      switch segment {
-      case .text(let value):
-        next = message.source.isAction ? Text(value).italic() : Text(value)
-      case .emote(let occurrence):
-        next = emotes.text(for: occurrence)
-      }
-
+      let next = segmentText(
+        segment,
+        message: message,
+        emotes: emotes,
+        authorColor: authorColor,
+        style: style
+      )
       result = Text("\(result)\(next)")
     }
 
     cachedText = result
-
     return result
   }
 
-  private func authorPrefix(for key: Key) -> AttributedString {
-    let message = key.message
-    var prefix = AttributedString(message.author + (message.source.isAction ? " " : ": "))
-    prefix.font = .body.bold()
-    prefix.foregroundColor = message.authorColorHex.flatMap(Color.init(hex:)) ?? .secondary
+  private func prefixText(for key: Key, authorColor: Color) -> Text {
+    var result = Text("")
 
-    guard key.style.showTimestamps, let timestamp = message.source.sentAt else { return prefix }
+    if key.style.showTimestamps, let timestamp = key.message.source.sentAt {
+      let format = Date.FormatStyle(
+        date: .omitted,
+        time: .shortened,
+        locale: key.style.locale,
+        timeZone: key.style.timeZone
+      )
+      var time = AttributedString(timestamp.formatted(format) + " ")
+      time.font = .caption.monospacedDigit()
+      time.foregroundColor = .secondary
+      result = Text(time)
+    }
 
-    let format = Date.FormatStyle(
-      date: .omitted, time: .shortened, locale: key.style.locale, timeZone: key.style.timeZone)
-    var time = AttributedString(timestamp.formatted(format) + " ")
-    time.font = .caption.monospacedDigit()
-    time.foregroundColor = .secondary
+    if !key.badges.isEmpty {
+      for (index, badge) in key.badges.enumerated() {
+        let placeholder = Image(
+          size: CGSize(width: key.style.badgeSize, height: key.style.badgeSize),
+          label: Text(badge.definition.title)
+        ) { _ in }
+        let badgeURL = badge.definition.imageURL(for: key.style.displayScale)
+        let badgeText = Text(placeholder)
+          .customAttribute(ChatBadgeTextAttribute(badge: badge, url: badgeURL))
+        let separator = Text(verbatim: index + 1 < key.badges.count ? "\u{2009}" : " ")
+        result = Text("\(result)\(badgeText)")
+        result = Text("\(result)\(separator)")
+      }
+    }
 
-    return time + prefix
+    let author = authorAttributedString(for: key.message, color: authorColor)
+    return Text("\(result)\(Text(author))")
+  }
+
+  private func authorAttributedString(
+    for message: ChatMessage,
+    color: Color
+  ) -> AttributedString {
+    var display = AttributedString(message.author)
+    display.font = .body.bold()
+    display.foregroundColor = color
+
+    if let suffix = message.localizedLoginSuffix {
+      var localized = AttributedString(suffix)
+      localized.font = .body
+      localized.foregroundColor = color.opacity(0.75)
+      display += localized
+    }
+
+    let separatorText = message.source.isAction ? " " : ": "
+    var separator = AttributedString(separatorText)
+    separator.font = .body.bold()
+    separator.foregroundColor = color
+
+    return display + separator
+  }
+
+  private func segmentText(
+    _ segment: ChatMessageSegment,
+    message: ChatMessage,
+    emotes: EmoteTextRenderSnapshot,
+    authorColor: Color,
+    style: Style
+  ) -> Text {
+    let isAction = message.source.isAction
+
+    switch segment {
+    case .text(let value):
+      if isAction {
+        return Text(value).italic().foregroundStyle(authorColor)
+      }
+      return Text(value)
+
+    case .emote(let occurrence):
+      return emotes.text(for: occurrence)
+
+    case .cheermote(let cheermote):
+      let artwork = emotes.text(for: EmoteOccurrence(base: cheermote.definition))
+      let bitColor =
+        Color.readableColor(hex: cheermote.colorHex, colorScheme: style.colorScheme)
+        ?? .purple
+      let count = Text(verbatim: "\(cheermote.bits)")
+        .bold()
+        .foregroundStyle(bitColor)
+      return Text("\(artwork)\(count)")
+
+    case .mention(let value):
+      let isCurrentUser =
+        style.currentUserLogin.map { value.dropFirst().lowercased() == $0 } ?? false
+      let styled = Text(value).bold()
+      if isCurrentUser {
+        return isAction ? styled.italic().foregroundStyle(.tint) : styled.foregroundStyle(.tint)
+      }
+      if isAction {
+        return styled.italic().foregroundStyle(authorColor)
+      }
+      return styled
+
+    case .link(let value, let url):
+      let base = Text(value)
+        .foregroundStyle(.tint)
+        .underline()
+      let styled = isAction ? base.italic() : base
+      return styled.customAttribute(ChatLinkTextAttribute(url: url))
+    }
   }
 }

@@ -6,13 +6,18 @@ struct EmoteAssetSelection: Equatable {
 
   var requestedPixelHeight: Int { key.decodedPixelHeight }
 
-  init?(definition: EmoteDefinition, pixelHeight: Int, usesHighestScale: Bool = false) {
+  init?(
+    definition: EmoteDefinition,
+    pixelHeight: Int,
+    usesHighestScale: Bool = false,
+    theme: EmoteTheme = .dark
+  ) {
     let requiredHeight = max(pixelHeight, 1)
 
     guard
       let variant = usesHighestScale
-        ? definition.variants.last
-        : definition.variant(forPixelHeight: requiredHeight)
+        ? definition.variants(for: theme).last
+        : definition.variant(forPixelHeight: requiredHeight, theme: theme)
     else { return nil }
 
     self.variant = variant

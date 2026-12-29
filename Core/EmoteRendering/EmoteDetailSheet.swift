@@ -1,9 +1,9 @@
 import Emotes
+import Shared
 import SwiftUI
 
 public struct EmoteDetailSheet: View {
   @State private var decodedAspectRatio: CGFloat?
-  @State private var contentHeight: CGFloat?
 
   private let emote: EmoteDefinition
 
@@ -24,7 +24,7 @@ public struct EmoteDetailSheet: View {
       VStack(spacing: 3) {
         Text(emote.name)
           .font(.title2.bold())
-        Text("\(emote.id.provider.displayName) emote")
+        Text(subtitle)
           .font(.subheadline)
           .foregroundStyle(.secondary)
       }
@@ -38,18 +38,18 @@ public struct EmoteDetailSheet: View {
     }
     .frame(maxWidth: .infinity)
     .padding(contentPadding)
-    .onGeometryChange(for: CGFloat.self) { geometry in
-      geometry.size.height
-    } action: { newHeight in
-      guard newHeight > 0 else { return }
-      contentHeight = newHeight
-    }
-    .presentationDetents(contentHeight.map { [.height($0)] } ?? [.medium])
-    .presentationSizing(.fitted)
+    .fittedSheet()
   }
 
   private var detailURL: URL? {
     emote.id.provider.detailURL(for: emote.id.value, named: emote.name)
+  }
+
+  private var subtitle: LocalizedStringResource {
+    switch emote.kind {
+    case .emote: "\(emote.id.provider.displayName) emote"
+    case .cheermote: "\(emote.id.provider.displayName) cheermote"
+    }
   }
 
   private var previewSize: CGSize {

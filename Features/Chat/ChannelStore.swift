@@ -17,6 +17,9 @@ import TwitchSession
 
   @ObservationIgnored private(set) var context: TwitchClientStore.Context?
   @ObservationIgnored private let catalogs: EmoteCatalogStore
+  @ObservationIgnored let badges = ChatBadgeStore()
+  @ObservationIgnored private let cheermotes = ChatCheermoteStore()
+  @ObservationIgnored let sharedChatChannels = SharedChatChannelStore()
   @ObservationIgnored private let chat: ChannelChatCoordinator?
   @ObservationIgnored private let events = ChannelEventSubscriptions()
 
@@ -37,7 +40,17 @@ import TwitchSession
       self?.channels[update.catalog.channelID]?.apply(update)
     }
 
+    cheermotes.onUpdate = { [weak self] cheermotes in
+      self?.channels[cheermotes.channelID]?.apply(cheermotes)
+    }
+
     chat?.onMessage = { [weak self] message in
+      if let sharedOrigin = message.sharedOrigin {
+        self?.badges.ensureSourceChannelLoaded(channelID: sharedOrigin.channelID)
+        if sharedOrigin.channelDisplayName == nil, sharedOrigin.channelLogin == nil {
+          self?.sharedChatChannels.ensureLoaded(channelID: sharedOrigin.channelID)
+        }
+      }
       self?.channels[message.channelID]?.receive(message)
     }
 
@@ -85,6 +98,7 @@ import TwitchSession
     let state = ChannelState(channelID: id)
     channels[id] = state
     state.apply(catalogs.update(for: id))
+    state.apply(cheermotes.catalog(for: id))
     if let snapshot = chat?.snapshot(for: id) {
       state.apply(snapshot)
     }
@@ -114,6 +128,8 @@ import TwitchSession
     for id in ids { channel(for: id) }
 
     catalogs.syncChannels(ids)
+    badges.syncChannels(ids)
+    cheermotes.syncChannels(ids)
     events.syncChannels(to: ids, context: context)
     chat?.sync(to: resolvedChannels)
 
@@ -159,6 +175,9 @@ import TwitchSession
     }
 
     events.syncChannels(to: savedChannelIDs, context: context)
+    badges.apply(context: context)
+    cheermotes.apply(context: context)
+    sharedChatChannels.apply(context: context)
 
     for id in savedChannelIDs { scheduleRefresh(for: id) }
   }

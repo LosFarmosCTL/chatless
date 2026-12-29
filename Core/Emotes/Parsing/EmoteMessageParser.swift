@@ -106,8 +106,20 @@ public struct EmoteMessageParser: Sendable {
 
   private func twitchDefinition(name: String, id: String) -> EmoteDefinition {
     // IRC supplies no format metadata. Let the CDN select it and the decoder inspect frames.
-    let variants = [("1.0", 28), ("2.0", 56), ("3.0", 112)].compactMap { scale, size in
-      URL(string: "https://static-cdn.jtvnw.net/emoticons/v2/\(id)/default/dark/\(scale)").map {
+    let darkVariants = twitchVariants(id: id, theme: "dark")
+    let lightVariants = twitchVariants(id: id, theme: "light")
+
+    return EmoteDefinition(
+      id: EmoteID(provider: .twitch, value: id),
+      name: name,
+      variants: darkVariants,
+      lightVariants: lightVariants
+    )
+  }
+
+  private func twitchVariants(id: String, theme: String) -> [EmoteAssetVariant] {
+    [("1.0", 28), ("2.0", 56), ("3.0", 112)].compactMap { scale, size in
+      URL(string: "https://static-cdn.jtvnw.net/emoticons/v2/\(id)/default/\(theme)/\(scale)").map {
         EmoteAssetVariant(
           url: $0,
           pixelWidth: size,
@@ -115,11 +127,5 @@ public struct EmoteMessageParser: Sendable {
         )
       }
     }
-
-    return EmoteDefinition(
-      id: EmoteID(provider: .twitch, value: id),
-      name: name,
-      variants: variants
-    )
   }
 }

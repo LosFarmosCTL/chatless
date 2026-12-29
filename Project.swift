@@ -55,6 +55,7 @@ let project = Project(
         .target(name: "Auth"),
         .target(name: "TwitchSession"),
         .target(name: "EmoteRendering"),
+        .target(name: "ImageCache"),
         .target(name: "Settings"),
         .external(name: "Twitch"),
 
@@ -101,15 +102,20 @@ let project = Project(
     .module(
       name: "Emotes",
       bundleId: "app.chatless.Chatless.Emotes",
-      sources: ["Core/Emotes/**/*.swift"],
-      includeShared: false
+      sources: ["Core/Emotes/**/*.swift"]
     ),
     .module(
       name: "EmoteRendering",
       bundleId: "app.chatless.Chatless.EmoteRendering",
       sources: ["Core/EmoteRendering/**/*.swift"],
       resources: ["Resources/EmoteRendering/**"],
-      dependencies: [.target(name: "Emotes"), .external(name: "SDWebImage")],
+      dependencies: [.target(name: "Emotes"), .external(name: "SDWebImage")]
+    ),
+    .module(
+      name: "ImageCache",
+      bundleId: "app.chatless.Chatless.ImageCache",
+      sources: ["Core/ImageCache/**/*.swift"],
+      dependencies: [.external(name: "SDWebImage")],
       includeShared: false
     ),
 
@@ -134,8 +140,10 @@ let project = Project(
         .target(name: "TwitchSession"),
         .target(name: "Auth"),
         .external(name: "Twitch"),
+        .external(name: "TwitchIRC"),
         .target(name: "Emotes"),
         .target(name: "EmoteRendering"),
+        .target(name: "ImageCache"),
       ]
     ),
     .module(

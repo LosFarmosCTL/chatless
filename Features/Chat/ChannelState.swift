@@ -59,4 +59,8 @@ import TwitchSession
   func apply(_ update: EmoteCatalogUpdate) {
     feed.apply(update)
   }
+
+  func apply(_ cheermotes: ChannelCheermoteCatalog) {
+    feed.apply(cheermotes)
+  }
 }

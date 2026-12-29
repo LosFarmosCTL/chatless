@@ -16,6 +16,7 @@ extension ChannelStore {
       if let users = try? await context.client.helix(for: .getUsers(userIDs: batch)).value {
         guard !Task.isCancelled, self.context?.id == context.id else { return }
 
+        sharedChatChannels.seedChannelInfo(users)
         applyResolvedChannels(users.map { ChatChannel(id: $0.id, login: $0.login) })
         await onUsers(users)
       }

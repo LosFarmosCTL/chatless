@@ -42,6 +42,7 @@ public struct AnimatedEmote: View {
       .onChange(of: definition) { updatePlayback() }
       .onChange(of: quality) { updatePlayback() }
       .onChange(of: displayScale) { updatePlayback() }
+      .onChange(of: coordinator.theme) { updatePlayback() }
       .onChange(of: state.decodedAspectRatio, initial: true) { _, aspectRatio in
         guard let aspectRatio else { return }
 
@@ -75,8 +76,10 @@ public struct AnimatedEmote: View {
 
     let pixelHeight = max(Int(ceil(pointHeight * displayScale)), 1)
     asset = EmoteAssetSelection(
-      definition: definition, pixelHeight: pixelHeight,
-      usesHighestScale: quality == .highestAvailable
+      definition: definition,
+      pixelHeight: pixelHeight,
+      usesHighestScale: quality == .highestAvailable,
+      theme: coordinator.theme
     ).map { coordinator.asset(for: $0) }
     coordinator.consumers.set(
       .preview(consumerID), assets: asset.map { [$0] } ?? [], owner: consumerID)
