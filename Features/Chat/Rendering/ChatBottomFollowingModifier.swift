@@ -25,7 +25,11 @@ private struct ChatBottomFollowingModifier: ViewModifier {
         if newPhase == .idle,
           oldPhase == .tracking || oldPhase == .interacting || oldPhase == .decelerating
         {
-          isFollowingBottom = Self.isAtBottom(context.geometry)
+          let atBottom = Self.isAtBottom(context.geometry)
+          isFollowingBottom = atBottom
+          if atBottom {
+            scrollPosition.scrollTo(edge: .bottom)
+          }
         }
       }
       .onScrollGeometryChange(for: Bool.self) { geometry in
@@ -38,7 +42,7 @@ private struct ChatBottomFollowingModifier: ViewModifier {
         }
       }
       .onChange(of: latestEntryID) { oldID, newID in
-        guard newID != nil, isFollowingBottom || oldID == nil else { return }
+        guard newID != nil, !isUserScrolling, isFollowingBottom || oldID == nil else { return }
 
         scrollPosition.scrollTo(edge: .bottom)
       }
