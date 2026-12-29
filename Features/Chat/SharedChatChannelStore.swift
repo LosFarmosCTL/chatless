@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import Shared
 import Twitch
 import TwitchSession
 
@@ -11,34 +12,21 @@ import TwitchSession
 
 @MainActor
 final class SharedChatChannelStore {
-  private struct InFlightTask {
-    let token: UUID
-    let task: Task<Void, Never>
-  }
-
   private var context: TwitchClientStore.Context?
   private var entries: [String: SharedChatChannelEntry] = [:]
-  private var retryAfter: [String: Date] = [:]
-  private var inFlight: [String: InFlightTask] = [:]
-
-  private static let failureCooldown: TimeInterval = 60
-
-  isolated deinit {
-    cancelAllTasks()
-  }
+  private let loads = KeyedLoadCoordinator<String>()
 
   func apply(context: TwitchClientStore.Context?) {
     guard self.context?.id != context?.id else { return }
 
-    cancelAllTasks()
-    retryAfter.removeAll()
+    loads.reset()
     self.context = context
   }
 
   func seedChannelInfo(_ users: [Twitch.User]) {
     for user in users {
       let avatarURL = URL(string: user.profileImageURL)
-      retryAfter[user.id] = nil
+      loads.clearCooldown(for: user.id)
       let entry = entry(for: user.id)
       entry.isLoaded = true
       if entry.avatarURL != avatarURL {
@@ -54,38 +42,30 @@ final class SharedChatChannelStore {
   func ensureLoaded(channelID: String) {
     guard !channelID.isEmpty,
       entries[channelID]?.isLoaded != true,
-      inFlight[channelID] == nil,
       let currentContext = context
     else { return }
 
-    if let cooldown = retryAfter[channelID], Date.now < cooldown {
-      return
+    loads.start(for: channelID) { [weak self] in
+      await self?.loadChannel(channelID, context: currentContext) ?? true
     }
+  }
 
-    let token = UUID()
-    let task = Task { [weak self] in
-      defer {
-        if self?.inFlight[channelID]?.token == token {
-          self?.inFlight[channelID] = nil
-        }
-      }
+  private func loadChannel(
+    _ channelID: String,
+    context currentContext: TwitchClientStore.Context
+  ) async -> Bool {
+    do {
+      let users = try await currentContext.client.helix(
+        for: .getUsers(userIDs: [channelID])
+      ).value
+      guard !Task.isCancelled, context?.id == currentContext.id else { return true }
+      guard !users.isEmpty else { return false }
 
-      do {
-        let users = try await currentContext.client.helix(
-          for: .getUsers(userIDs: [channelID])
-        ).value
-        guard !Task.isCancelled, self?.context?.id == currentContext.id else { return }
-        if users.isEmpty {
-          self?.retryAfter[channelID] = Date.now.addingTimeInterval(Self.failureCooldown)
-        } else {
-          self?.seedChannelInfo(users)
-        }
-      } catch {
-        guard !Task.isCancelled else { return }
-        self?.retryAfter[channelID] = Date.now.addingTimeInterval(Self.failureCooldown)
-      }
+      seedChannelInfo(users)
+      return true
+    } catch {
+      return false
     }
-    inFlight[channelID] = InFlightTask(token: token, task: task)
   }
 
   private func entry(for channelID: String) -> SharedChatChannelEntry {
@@ -95,10 +75,5 @@ final class SharedChatChannelStore {
     let created = SharedChatChannelEntry()
     entries[channelID] = created
     return created
-  }
-
-  private func cancelAllTasks() {
-    for entry in inFlight.values { entry.task.cancel() }
-    inFlight.removeAll()
   }
 }

@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import Shared
 import Twitch
 import TwitchSession
 
@@ -10,9 +11,9 @@ import TwitchSession
 
 @MainActor
 final class ChatBadgeStore {
-  private struct InFlightTask {
-    let token: UUID
-    let task: Task<Void, Never>
+  private enum LoadKey: Hashable {
+    case global
+    case channel(String)
   }
 
   private var context: TwitchClientStore.Context?
@@ -21,37 +22,25 @@ final class ChatBadgeStore {
 
   private let globalBox = BadgeSetBox()
   private var globalFetchedAt: Date?
-  private var globalRetryAfter: Date?
   private var channelBoxes: [String: BadgeSetBox] = [:]
   private var channelFetchedAt: [String: Date] = [:]
-  private var channelRetryAfter: [String: Date] = [:]
-
-  private var inFlightGlobal: InFlightTask?
-  private var inFlightChannels: [String: InFlightTask] = [:]
+  private let loads = KeyedLoadCoordinator<LoadKey>()
 
   private static let cacheTTL: TimeInterval = 6 * 60 * 60
-  private static let failureCooldown: TimeInterval = 60
-
-  isolated deinit {
-    cancelAllTasks()
-  }
 
   func syncChannels(_ ids: Set<String>, retainedSourceIDs: Set<String> = []) {
     savedChannelIDs = ids
     sourceChannelIDs = retainedSourceIDs
 
     let retained = ids.union(sourceChannelIDs)
-    for id in Set(inFlightChannels.keys).subtracting(retained) {
-      inFlightChannels.removeValue(forKey: id)?.task.cancel()
-    }
+    loads.prune(keeping: Set(retained.map(LoadKey.channel)).union([.global]))
+
     let staleKeys = Set(channelBoxes.keys)
       .union(channelFetchedAt.keys)
-      .union(channelRetryAfter.keys)
       .subtracting(retained)
     for id in staleKeys {
       channelBoxes[id] = nil
       channelFetchedAt[id] = nil
-      channelRetryAfter[id] = nil
     }
 
     ensureGlobalLoaded()
@@ -64,10 +53,8 @@ final class ChatBadgeStore {
   func apply(context: TwitchClientStore.Context?, retainedSourceIDs: Set<String> = []) {
     guard self.context?.id != context?.id else { return }
 
-    cancelAllTasks()
+    loads.reset()
     sourceChannelIDs = retainedSourceIDs
-    globalRetryAfter = nil
-    channelRetryAfter.removeAll()
     self.context = context
 
     guard context != nil else { return }
@@ -109,9 +96,7 @@ final class ChatBadgeStore {
   }
 
   private func ensureGlobalLoaded() {
-    guard let currentContext = context, inFlightGlobal == nil, !isCoolingDown(globalRetryAfter)
-    else { return }
-
+    guard let currentContext = context else { return }
     if let fetchedAt = globalFetchedAt,
       Date.now.timeIntervalSince(fetchedAt) < Self.cacheTTL,
       !globalBox.definitions.isEmpty
@@ -119,78 +104,51 @@ final class ChatBadgeStore {
       return
     }
 
-    let token = UUID()
-    let task = Task { [weak self] in
-      defer {
-        if self?.inFlightGlobal?.token == token {
-          self?.inFlightGlobal = nil
-        }
-      }
-      await self?.loadGlobal(context: currentContext)
+    loads.start(for: .global) { [weak self] in
+      await self?.loadGlobal(context: currentContext) ?? true
     }
-    inFlightGlobal = InFlightTask(token: token, task: task)
   }
 
-  private func loadGlobal(context currentContext: TwitchClientStore.Context) async {
+  private func loadGlobal(context currentContext: TwitchClientStore.Context) async -> Bool {
     do {
       let sets = try await currentContext.client.helix(for: .getGlobalBadges()).value
-      guard !Task.isCancelled, context?.id == currentContext.id else { return }
+      guard !Task.isCancelled, context?.id == currentContext.id else { return true }
 
-      globalRetryAfter = nil
       installGlobal(Self.flatten(sets), fetchedAt: .now)
+      return true
     } catch {
-      guard !Task.isCancelled else { return }
-      globalRetryAfter = Date.now.addingTimeInterval(Self.failureCooldown)
+      return false
     }
   }
 
   private func ensureChannelLoaded(for channelID: String) {
-    guard let currentContext = context,
-      inFlightChannels[channelID] == nil,
-      !isCoolingDown(channelRetryAfter[channelID])
-    else { return }
-
+    guard let currentContext = context else { return }
     if let fetchedAt = channelFetchedAt[channelID],
       Date.now.timeIntervalSince(fetchedAt) < Self.cacheTTL
     {
       return
     }
 
-    let token = UUID()
-    let task = Task { [weak self] in
-      defer {
-        if self?.inFlightChannels[channelID]?.token == token {
-          self?.inFlightChannels[channelID] = nil
-        }
-      }
-      await self?.loadChannel(for: channelID, context: currentContext)
+    loads.start(for: .channel(channelID)) { [weak self] in
+      await self?.loadChannel(for: channelID, context: currentContext) ?? true
     }
-    inFlightChannels[channelID] = InFlightTask(token: token, task: task)
   }
 
   private func loadChannel(
     for channelID: String,
     context currentContext: TwitchClientStore.Context
-  ) async {
+  ) async -> Bool {
     do {
       let sets = try await currentContext.client.helix(
         for: .getChannelBadges(of: channelID)
       ).value
-      guard !Task.isCancelled, context?.id == currentContext.id else { return }
+      guard !Task.isCancelled, context?.id == currentContext.id else { return true }
 
-      channelRetryAfter[channelID] = nil
       installChannel(Self.flatten(sets), for: channelID, fetchedAt: .now)
-    } catch {
-      guard !Task.isCancelled else { return }
-      channelRetryAfter[channelID] = Date.now.addingTimeInterval(Self.failureCooldown)
-    }
-  }
-
-  private func isCoolingDown(_ retryAfter: Date?) -> Bool {
-    if let retryAfter, Date.now < retryAfter {
       return true
+    } catch {
+      return false
     }
-    return false
   }
 
   private func installGlobal(_ definitions: [ChatBadgeDefinition], fetchedAt: Date) {
@@ -218,13 +176,6 @@ final class ChatBadgeStore {
     if targetBox.definitions != map {
       targetBox.definitions = map
     }
-  }
-
-  private func cancelAllTasks() {
-    inFlightGlobal?.task.cancel()
-    inFlightGlobal = nil
-    for entry in inFlightChannels.values { entry.task.cancel() }
-    inFlightChannels.removeAll()
   }
 
   private static func flatten(_ sets: [Twitch.BadgeSet]) -> [ChatBadgeDefinition] {
