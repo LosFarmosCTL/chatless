@@ -88,9 +88,9 @@ extension Color {
     _ components: RGBAComponents,
     colorScheme: ColorScheme
   ) -> RGBAComponents {
-    let currentLuminance = perceivedLuminance(components)
-    let minDarkModeLuminance = 0.34
-    let maxLightModeLuminance = 0.42
+    let currentLuminance = relativeLuminance(components)
+    let minDarkModeLuminance = 0.21
+    let maxLightModeLuminance = 0.18
 
     switch colorScheme {
     case .dark where currentLuminance < minDarkModeLuminance:
@@ -121,7 +121,7 @@ extension Color {
       let candidate = hslToRGB(
         hue: hue, saturation: saturation, lightness: mid, alpha: components.alpha
       )
-      let luminance = perceivedLuminance(candidate)
+      let luminance = relativeLuminance(candidate)
       best = candidate
 
       if lighten {
@@ -142,8 +142,14 @@ extension Color {
     return best
   }
 
-  private static func perceivedLuminance(_ components: RGBAComponents) -> Double {
-    0.2126 * components.red + 0.7152 * components.green + 0.0722 * components.blue
+  private static func relativeLuminance(_ components: RGBAComponents) -> Double {
+    0.2126 * linearizedChannel(components.red)
+      + 0.7152 * linearizedChannel(components.green)
+      + 0.0722 * linearizedChannel(components.blue)
+  }
+
+  private static func linearizedChannel(_ channel: Double) -> Double {
+    channel <= 0.04045 ? channel / 12.92 : pow((channel + 0.055) / 1.055, 2.4)
   }
 
   private static func rgbToHSL(_ components: RGBAComponents) -> (Double, Double, Double) {
