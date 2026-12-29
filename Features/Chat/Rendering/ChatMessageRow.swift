@@ -164,26 +164,26 @@ struct ChatMessageRow: View {
   }
 
   private func handleTap(at location: CGPoint) {
-    if let exact = inlineHitMap.exactValue(at: location) {
-      handleInlineTap(exact)
-    } else if let exactEmote = emoteSession.exactEmote(at: location) {
-      onEmoteTap(exactEmote)
-    } else if let paddedBadge = inlineHitMap.paddedValue(
-      at: location,
-      padding: 5,
-      where: {
-        if case .badge = $0 { return true }
-        return false
-      }
-    ) {
-      handleInlineTap(paddedBadge)
-    } else if let paddedEmote = emoteSession.emote(at: location) {
-      onEmoteTap(paddedEmote)
+    let target =
+      inlineHitMap.exactValue(at: location)
+      ?? inlineHitMap.paddedValue(
+        at: location,
+        padding: 5,
+        where: {
+          if case .link = $0 { return false }
+          return true
+        }
+      )
+
+    if let target {
+      handleInlineTap(target)
     }
   }
 
   private func handleInlineTap(_ target: ChatInlineHitTarget) {
     switch target {
+    case .emote(let definition):
+      onEmoteTap(definition)
     case .badge(let badge):
       onBadgeTap(badge)
     case .link(let url):

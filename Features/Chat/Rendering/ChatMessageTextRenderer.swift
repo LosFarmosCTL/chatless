@@ -1,4 +1,5 @@
 import EmoteRendering
+import Emotes
 import Foundation
 import ImageLoading
 import Shared
@@ -19,6 +20,7 @@ struct ChatLinkTextAttribute: TextAttribute {
 }
 
 enum ChatInlineHitTarget: Equatable {
+  case emote(EmoteDefinition)
   case badge(ResolvedChatBadge)
   case link(URL)
 }
@@ -109,7 +111,9 @@ struct ChatMessageTextRenderer: @MainActor TextRenderer {
     var regions: [InlineHitRegion<ChatInlineHitTarget>] = []
     var resolvedImages: [URL: GraphicsContext.ResolvedImage] = [:]
 
-    emotes.draw(layout: layout, in: &context) { run, context in
+    emotes.draw(layout: layout, in: &context) { definition, bounds in
+      regions.append(InlineHitRegion(value: .emote(definition), rect: bounds))
+    } fallback: { run, context in
       if let sharedAvatar = run[ChatSharedAvatarTextAttribute.self] {
         inlineImages.drawCircularAvatar(
           url: sharedAvatar.url,

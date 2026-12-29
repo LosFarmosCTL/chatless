@@ -2,13 +2,11 @@ import CoreGraphics
 import Emotes
 import Foundation
 import Observation
-import Shared
 
 @MainActor
 @Observable public final class EmoteTextRenderSession {
   private var isVisible = false
   private let owner = UUID()
-  private let hitMap = InlineHitMap<EmoteDefinition>()
   @ObservationIgnored private var definitions: [EmoteDefinition] = []
   @ObservationIgnored private var pixelHeight = 0
   @ObservationIgnored private var theme: EmoteTheme = .dark
@@ -49,7 +47,7 @@ import Shared
 
     return EmoteTextRenderSnapshot(
       assets: isVisible ? assets : [:], keysByDefinition: keysByDefinition, layout: layout,
-      emoteHeight: emoteHeight, hitMap: hitMap)
+      emoteHeight: emoteHeight)
   }
 
   private func prepare(
@@ -92,13 +90,5 @@ import Shared
     coordinator.consumers.set(
       consumer, assets: visible ? Array(assets.values) : nil,
       owner: owner)
-  }
-
-  public func exactEmote(at location: CGPoint) -> EmoteDefinition? {
-    hitMap.exactValue(at: location)
-  }
-
-  public func emote(at location: CGPoint) -> EmoteDefinition? {
-    hitMap.value(at: location, padding: 6)
   }
 }
