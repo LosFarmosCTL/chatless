@@ -1,6 +1,7 @@
 import Emotes
 import Foundation
 import Observation
+import Shared
 import Twitch
 import TwitchSession
 
@@ -19,7 +20,7 @@ import TwitchSession
   @ObservationIgnored private let catalogs: EmoteCatalogStore
   @ObservationIgnored let badges = ChatBadgeStore()
   @ObservationIgnored private let cheermotes = ChatCheermoteStore()
-  @ObservationIgnored let sharedChatChannels = SharedChatChannelStore()
+  @ObservationIgnored let sharedChatAvatars = KeyedResourceCache<String, URL?>()
   @ObservationIgnored private let chat: ChannelChatCoordinator?
   @ObservationIgnored private let events = ChannelEventSubscriptions()
 
@@ -47,7 +48,9 @@ import TwitchSession
     chat?.onMessage = { [weak self] message in
       if let sharedOrigin = message.sharedOrigin {
         self?.badges.ensureLoaded(channelID: sharedOrigin.channelID)
-        self?.sharedChatChannels.ensureLoaded(channelID: sharedOrigin.channelID)
+        if !sharedOrigin.channelID.isEmpty {
+          self?.sharedChatAvatars.ensureLoaded(for: sharedOrigin.channelID)
+        }
       }
       self?.channels[message.channelID]?.receive(message)
     }
@@ -177,7 +180,15 @@ import TwitchSession
     events.syncChannels(to: savedChannelIDs, context: context)
     badges.apply(context: context)
     cheermotes.apply(context: context)
-    sharedChatChannels.apply(context: context)
+    sharedChatAvatars.setLoader(
+      context.map { context in
+        { channelID in
+          let users = try await context.client.helix(for: .getUsers(userIDs: [channelID])).value
+          guard let user = users.first else { return nil }
+          return .some(URL(string: user.profileImageURL))
+        }
+      }
+    )
 
     for id in savedChannelIDs { scheduleRefresh(for: id) }
   }
