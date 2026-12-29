@@ -1,4 +1,5 @@
 import Emotes
+import Shared
 import SwiftUI
 
 @MainActor
@@ -10,14 +11,14 @@ public struct EmoteTextRenderSnapshot {
   // Change renderer identity without letting retained snapshots pin decoded images.
   private let frameIdentities: [EmoteRenderKey: ObjectIdentifier]
   private let emoteHeight: CGFloat
-  private let hitMap: EmoteHitMap
+  private let hitMap: InlineHitMap<EmoteDefinition>
 
   init(
     assets: [EmoteRenderKey: EmoteAssetRecord],
     keysByDefinition: [EmoteDefinition: EmoteRenderKey],
     layout: EmoteTextLayout,
     emoteHeight: CGFloat,
-    hitMap: EmoteHitMap
+    hitMap: InlineHitMap<EmoteDefinition>
   ) {
     self.assets = assets
     self.keysByDefinition = keysByDefinition
@@ -99,7 +100,7 @@ public struct EmoteTextRenderSnapshot {
       }
     }
 
-    hitMap.replaceRegionsIfNeeded(hitRegions)
+    hitMap.replaceRegions(hitRegions)
   }
 
   private func drawPlaceholder(in bounds: CGRect, context: inout GraphicsContext) {

@@ -2,12 +2,13 @@ import CoreGraphics
 import Emotes
 import Foundation
 import Observation
+import Shared
 
 @MainActor
 @Observable public final class EmoteTextRenderSession {
   private var isVisible = false
   private let owner = UUID()
-  private let hitMap = EmoteHitMap()
+  private let hitMap = InlineHitMap<EmoteDefinition>()
   @ObservationIgnored private var definitions: [EmoteDefinition] = []
   @ObservationIgnored private var pixelHeight = 0
   @ObservationIgnored private var theme: EmoteTheme = .dark
@@ -94,10 +95,10 @@ import Observation
   }
 
   public func exactEmote(at location: CGPoint) -> EmoteDefinition? {
-    hitMap.exactEmote(at: location)
+    hitMap.exactValue(at: location)
   }
 
   public func emote(at location: CGPoint) -> EmoteDefinition? {
-    hitMap.emote(at: location)
+    hitMap.value(at: location, padding: 6)
   }
 }
