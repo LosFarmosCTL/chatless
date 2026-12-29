@@ -170,7 +170,7 @@ struct ChatMessageParser {
       }
     }
 
-    return EmoteMessageParser.twitchDefinition(name: name, id: id)
+    return .twitch(name: name, id: id)
   }
 
   private func parseTextSegment(_ text: String, into state: inout ParseState) {

@@ -14,7 +14,7 @@ public struct EmoteMessageParser: Sendable {
       case .text(let text):
         tokenize(text, catalog: catalog, into: &segments)
       case .twitchEmote(let name, let id):
-        appendEmote(Self.twitchDefinition(name: name, id: id), to: &segments)
+        appendEmote(.twitch(name: name, id: id), to: &segments)
       }
     }
 
@@ -102,30 +102,5 @@ public struct EmoteMessageParser: Sendable {
     }
 
     segments.append(.emote(EmoteOccurrence(base: definition)))
-  }
-
-  public static func twitchDefinition(name: String, id: String) -> EmoteDefinition {
-    // IRC supplies no format metadata. Let the CDN select it and the decoder inspect frames.
-    let darkVariants = twitchVariants(id: id, theme: "dark")
-    let lightVariants = twitchVariants(id: id, theme: "light")
-
-    return EmoteDefinition(
-      id: EmoteID(provider: .twitch, value: id),
-      name: name,
-      variants: darkVariants,
-      lightVariants: lightVariants
-    )
-  }
-
-  private static func twitchVariants(id: String, theme: String) -> [EmoteAssetVariant] {
-    [("1.0", 28), ("2.0", 56), ("3.0", 112)].compactMap { scale, size in
-      URL(string: "https://static-cdn.jtvnw.net/emoticons/v2/\(id)/default/\(theme)/\(scale)").map {
-        EmoteAssetVariant(
-          url: $0,
-          pixelWidth: size,
-          pixelHeight: size
-        )
-      }
-    }
   }
 }

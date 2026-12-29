@@ -50,6 +50,24 @@ public struct EmoteDefinition: Hashable, Identifiable, Sendable {
     return available.first { $0.pixelHeight >= requiredPixelHeight } ?? available.last
   }
 
+  public static func twitch(name: String, id: String) -> EmoteDefinition {
+    // IRC supplies no format metadata. Let the CDN select it and the decoder inspect frames.
+    EmoteDefinition(
+      id: EmoteID(provider: .twitch, value: id),
+      name: name,
+      variants: twitchVariants(id: id, theme: "dark"),
+      lightVariants: twitchVariants(id: id, theme: "light")
+    )
+  }
+
+  private static func twitchVariants(id: String, theme: String) -> [EmoteAssetVariant] {
+    [("1.0", 28), ("2.0", 56), ("3.0", 112)].compactMap { scale, size in
+      URL(string: "https://static-cdn.jtvnw.net/emoticons/v2/\(id)/default/\(theme)/\(scale)").map {
+        EmoteAssetVariant(url: $0, pixelWidth: size, pixelHeight: size)
+      }
+    }
+  }
+
   private static func sorted(_ variants: [EmoteAssetVariant]) -> [EmoteAssetVariant] {
     variants.sorted {
       if $0.pixelHeight == $1.pixelHeight {
