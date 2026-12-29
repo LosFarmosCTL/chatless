@@ -22,6 +22,34 @@ struct ChatMessageParser {
         segments.append(.text(value))
       }
     }
+
+    mutating func appendEmote(_ definition: EmoteDefinition) {
+      if definition.isZeroWidth, !segments.isEmpty {
+        var baseIndex = segments.index(before: segments.endIndex)
+        if case .text(let whitespace) = segments[baseIndex],
+          whitespace.allSatisfy(\.isWhitespace)
+        {
+          guard baseIndex > segments.startIndex else {
+            segments.append(.emote(EmoteOccurrence(base: definition)))
+            return
+          }
+          baseIndex = segments.index(before: baseIndex)
+        }
+
+        if case .emote(let occurrence) = segments[baseIndex] {
+          let afterBase = segments.index(after: baseIndex)
+          if afterBase < segments.endIndex {
+            segments.removeSubrange(afterBase..<segments.endIndex)
+          }
+          segments[baseIndex] = .emote(
+            EmoteOccurrence(base: occurrence.base, overlays: occurrence.overlays + [definition])
+          )
+          return
+        }
+      }
+
+      segments.append(.emote(EmoteOccurrence(base: definition)))
+    }
   }
 
   private static let nonWhitespaceRegex = /\S+/
@@ -29,8 +57,6 @@ struct ChatMessageParser {
   private static let linkDetector = try? NSDataDetector(
     types: NSTextCheckingResult.CheckingType.link.rawValue
   )
-
-  private let emoteParser = EmoteMessageParser()
 
   func parse(
     source: IncomingChatMessage,
@@ -45,17 +71,20 @@ struct ChatMessageParser {
       state.mentionedLogins.insert(replyLogin)
     }
 
-    let remainingBits = cheermoteCatalog.isEmpty ? 0 : max(source.bits ?? 0, 0)
-    if remainingBits > 0 {
-      parseFragmentsWithCheermotes(
-        fragments,
-        remainingBits: remainingBits,
-        emoteCatalog: emoteCatalog,
-        cheermoteCatalog: cheermoteCatalog,
-        into: &state
-      )
-    } else {
-      appendEmoteFragments(fragments, emoteCatalog: emoteCatalog, into: &state)
+    var remainingBits = cheermoteCatalog.isEmpty ? 0 : max(source.bits ?? 0, 0)
+    for fragment in fragments {
+      switch fragment {
+      case .twitchEmote(let name, let id):
+        state.appendEmote(.twitch(name: name, id: id))
+      case .text(let text):
+        parseTextFragment(
+          text,
+          remainingBits: &remainingBits,
+          emoteCatalog: emoteCatalog,
+          cheermoteCatalog: cheermoteCatalog,
+          into: &state
+        )
+      }
     }
 
     var seenLinks: Set<URL> = []
@@ -70,78 +99,43 @@ struct ChatMessageParser {
     )
   }
 
-  private func parseFragmentsWithCheermotes(
-    _ fragments: [EmoteSourceFragment],
-    remainingBits: Int,
+  private func parseTextFragment(
+    _ text: String,
+    remainingBits: inout Int,
     emoteCatalog: ChannelEmoteCatalog,
     cheermoteCatalog: ChannelCheermoteCatalog,
     into state: inout ParseState
   ) {
-    var remainingBits = remainingBits
-    var pending: [EmoteSourceFragment] = []
+    var cursor = text.startIndex
 
-    for fragment in fragments {
-      switch fragment {
-      case .twitchEmote:
-        pending.append(fragment)
-      case .text(let text):
-        var cursor = text.startIndex
-        for match in text.matches(of: Self.nonWhitespaceRegex) {
-          guard remainingBits > 0 else { break }
-          let token = String(text[match.range])
-          guard let cheer = cheermoteCatalog.match(token: token), cheer.bits <= remainingBits else {
-            continue
-          }
+    for match in text.matches(of: Self.nonWhitespaceRegex) {
+      let token = String(text[match.range])
 
-          if cursor < match.range.lowerBound {
-            pending.append(.text(String(text[cursor..<match.range.lowerBound])))
-          }
-          flush(&pending, emoteCatalog: emoteCatalog, into: &state)
-          remainingBits -= cheer.bits
-          state.segments.append(
-            .cheermote(
-              ChatCheermoteOccurrence(
-                definition: cheer.emoteDefinition,
-                bits: cheer.bits,
-                colorHex: cheer.tier.colorHex
-              )
+      if remainingBits > 0,
+        let cheer = cheermoteCatalog.match(token: token),
+        cheer.bits <= remainingBits
+      {
+        parsePlainSegment(String(text[cursor..<match.range.lowerBound]), into: &state)
+        remainingBits -= cheer.bits
+        state.segments.append(
+          .cheermote(
+            ChatCheermoteOccurrence(
+              definition: cheer.emoteDefinition,
+              bits: cheer.bits,
+              colorHex: cheer.tier.colorHex
             )
           )
-          cursor = match.range.upperBound
-        }
-
-        if cursor < text.endIndex {
-          pending.append(.text(String(text[cursor...])))
-        }
+        )
+        cursor = match.range.upperBound
+      } else if let definition = emoteCatalog.definition(named: token) {
+        parsePlainSegment(String(text[cursor..<match.range.lowerBound]), into: &state)
+        state.appendEmote(definition)
+        cursor = match.range.upperBound
       }
     }
 
-    flush(&pending, emoteCatalog: emoteCatalog, into: &state)
-  }
-
-  private func flush(
-    _ pending: inout [EmoteSourceFragment],
-    emoteCatalog: ChannelEmoteCatalog,
-    into state: inout ParseState
-  ) {
-    guard !pending.isEmpty else { return }
-    appendEmoteFragments(pending, emoteCatalog: emoteCatalog, into: &state)
-    pending.removeAll(keepingCapacity: true)
-  }
-
-  private func appendEmoteFragments(
-    _ fragments: [EmoteSourceFragment],
-    emoteCatalog: ChannelEmoteCatalog,
-    into state: inout ParseState
-  ) {
-    let parsed = emoteParser.parse(fragments: fragments, catalog: emoteCatalog)
-    for segment in parsed.segments {
-      switch segment {
-      case .emote(let occurrence):
-        state.segments.append(.emote(occurrence))
-      case .text(let value):
-        parseTextSegment(value, into: &state)
-      }
+    if cursor < text.endIndex {
+      parsePlainSegment(String(text[cursor...]), into: &state)
     }
   }
 
@@ -172,7 +166,9 @@ struct ChatMessageParser {
     return .twitch(name: name, id: id)
   }
 
-  private func parseTextSegment(_ text: String, into state: inout ParseState) {
+  private func parsePlainSegment(_ text: String, into state: inout ParseState) {
+    guard !text.isEmpty else { return }
+
     let detectedLinks = detectLinks(in: text)
     guard !detectedLinks.isEmpty else {
       parseMentions(in: text[...], into: &state)
