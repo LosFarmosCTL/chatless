@@ -10,19 +10,13 @@ import Observation
 public final class KeyedResourceCache<Key: Hashable, Value: Equatable> {
   public typealias Loader = @MainActor (Key) async throws -> Value?
 
-  private struct InFlightTask {
-    let token: UUID
-    let task: Task<Void, Never>
-  }
-
   private let failureCooldown: TimeInterval
   private var loader: Loader?
-  private var generation = UUID()
   private var boxes: [Key: ResourceBox<Value>] = [:]
   private var requestedKeys: Set<Key> = []
   private var loadedKeys: Set<Key> = []
   private var retryAfter: [Key: Date] = [:]
-  private var inFlight: [Key: InFlightTask] = [:]
+  private var inFlight: [Key: Task<Void, Never>] = [:]
 
   public var onLoad: ((Key, Value) -> Void)?
 
@@ -50,7 +44,6 @@ public final class KeyedResourceCache<Key: Hashable, Value: Equatable> {
   }
 
   public func setLoader(_ loader: Loader?) {
-    generation = UUID()
     cancelAll()
     retryAfter.removeAll()
     self.loader = loader
@@ -68,27 +61,11 @@ public final class KeyedResourceCache<Key: Hashable, Value: Equatable> {
       return
     }
 
-    let token = UUID()
-    let expectedGeneration = generation
-    let task = Task { [weak self] in
-      defer {
-        if self?.inFlight[key]?.token == token {
-          self?.inFlight[key] = nil
-        }
-      }
+    inFlight[key] = Task { [weak self] in
+      let result = (try? await loader(key)) ?? nil
+      guard let self, !Task.isCancelled else { return }
 
-      let result: Value?
-      do {
-        result = try await loader(key)
-      } catch {
-        result = nil
-      }
-
-      guard let self,
-        !Task.isCancelled,
-        self.generation == expectedGeneration,
-        self.inFlight[key]?.token == token
-      else { return }
+      self.inFlight[key] = nil
 
       if let result {
         self.retryAfter[key] = nil
@@ -98,7 +75,6 @@ public final class KeyedResourceCache<Key: Hashable, Value: Equatable> {
         self.retryAfter[key] = Date.now.addingTimeInterval(self.failureCooldown)
       }
     }
-    inFlight[key] = InFlightTask(token: token, task: task)
   }
 
   private func install(_ value: Value, for key: Key) {
@@ -119,7 +95,7 @@ public final class KeyedResourceCache<Key: Hashable, Value: Equatable> {
   }
 
   private func cancelAll() {
-    for entry in inFlight.values { entry.task.cancel() }
+    for task in inFlight.values { task.cancel() }
     inFlight.removeAll()
   }
 }
