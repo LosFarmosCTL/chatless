@@ -1,133 +1,189 @@
 import Emotes
 import Foundation
+import Synchronization
 
-@MainActor
-struct ChatMessageParser {
-  private struct ParseState {
-    var segments: [ChatMessageSegment] = []
-    var mentionedLogins: Set<String> = []
-    var links: [URL] = []
+private struct ChatMessageParseState {
+  var segments: [ChatMessageSegment] = []
+  var inlineEmoteDefinitions: [EmoteDefinition] = []
+  var mentionedLogins: Set<String> = []
+  var links: [URL] = []
 
-    mutating func appendPlainText(_ value: Substring) {
-      guard !value.isEmpty else { return }
-      appendPlainText(String(value))
-    }
+  var remainingBits: Int
+  let emoteCatalog: ChannelEmoteCatalog
+  let cheermoteCatalog: ChannelCheermoteCatalog
+  let linkDetector: NSDataDetector?
 
-    mutating func appendPlainText(_ value: String) {
-      guard !value.isEmpty else { return }
+  private var seenInlineEmotes: Set<EmoteDefinition> = []
+  private var seenLinks: Set<URL> = []
 
-      if case .text(let existing) = segments.last {
-        segments[segments.count - 1] = .text(existing + value)
-      } else {
-        segments.append(.text(value))
-      }
-    }
+  init(
+    remainingBits: Int,
+    emoteCatalog: ChannelEmoteCatalog,
+    cheermoteCatalog: ChannelCheermoteCatalog,
+    linkDetector: NSDataDetector?
+  ) {
+    self.remainingBits = remainingBits
+    self.emoteCatalog = emoteCatalog
+    self.cheermoteCatalog = cheermoteCatalog
+    self.linkDetector = linkDetector
+  }
 
-    mutating func appendEmote(_ definition: EmoteDefinition) {
-      if definition.isZeroWidth, !segments.isEmpty {
-        var baseIndex = segments.index(before: segments.endIndex)
-        if case .text(let whitespace) = segments[baseIndex],
-          whitespace.allSatisfy(\.isWhitespace)
-        {
-          guard baseIndex > segments.startIndex else {
-            segments.append(.emote(EmoteOccurrence(base: definition)))
-            return
-          }
-          baseIndex = segments.index(before: baseIndex)
-        }
+  mutating func appendPlainText(_ value: Substring) {
+    guard !value.isEmpty else { return }
+    appendPlainText(String(value))
+  }
 
-        if case .emote(let occurrence) = segments[baseIndex] {
-          let afterBase = segments.index(after: baseIndex)
-          if afterBase < segments.endIndex {
-            segments.removeSubrange(afterBase..<segments.endIndex)
-          }
-          segments[baseIndex] = .emote(
-            EmoteOccurrence(base: occurrence.base, overlays: occurrence.overlays + [definition])
-          )
-          return
-        }
-      }
+  mutating func appendPlainText(_ value: String) {
+    guard !value.isEmpty else { return }
 
-      segments.append(.emote(EmoteOccurrence(base: definition)))
+    if case .text(let existing) = segments.last {
+      segments[segments.count - 1] = .text(existing + value)
+    } else {
+      segments.append(.text(value))
     }
   }
 
+  mutating func appendEmote(_ definition: EmoteDefinition) {
+    recordInlineEmote(definition)
+
+    if definition.isZeroWidth, !segments.isEmpty {
+      var baseIndex = segments.index(before: segments.endIndex)
+      if case .text(let whitespace) = segments[baseIndex],
+        whitespace.allSatisfy(\.isWhitespace)
+      {
+        guard baseIndex > segments.startIndex else {
+          segments.append(.emote(EmoteOccurrence(base: definition)))
+          return
+        }
+        baseIndex = segments.index(before: baseIndex)
+      }
+
+      if case .emote(let occurrence) = segments[baseIndex] {
+        let afterBase = segments.index(after: baseIndex)
+        if afterBase < segments.endIndex {
+          segments.removeSubrange(afterBase..<segments.endIndex)
+        }
+        segments[baseIndex] = .emote(
+          EmoteOccurrence(base: occurrence.base, overlays: occurrence.overlays + [definition])
+        )
+        return
+      }
+    }
+
+    segments.append(.emote(EmoteOccurrence(base: definition)))
+  }
+
+  mutating func appendCheermote(_ cheermote: ChatCheermoteOccurrence) {
+    recordInlineEmote(cheermote.definition)
+    segments.append(.cheermote(cheermote))
+  }
+
+  mutating func appendLink(text: String, url: URL) {
+    segments.append(.link(text: text, url: url))
+    if seenLinks.insert(url).inserted {
+      links.append(url)
+    }
+  }
+
+  private mutating func recordInlineEmote(_ definition: EmoteDefinition) {
+    if seenInlineEmotes.insert(definition).inserted {
+      inlineEmoteDefinitions.append(definition)
+    }
+  }
+}
+
+struct ChatMessageParser: Sendable {
   private static let nonWhitespaceRegex = /\S+/
   private static let mentionPrefixRegex = /@([A-Za-z0-9_]+)/
-  private static let linkDetector = try? NSDataDetector(
-    types: NSTextCheckingResult.CheckingType.link.rawValue
+  private static let sharedLinkDetector = Mutex<NSDataDetector?>(
+    try? NSDataDetector(types: NSTextCheckingResult.CheckingType.link.rawValue)
   )
+
+  @concurrent
+  static func parseBatch(
+    sources: [IncomingChatMessage],
+    emoteCatalog: ChannelEmoteCatalog,
+    cheermoteCatalog: ChannelCheermoteCatalog
+  ) async -> [ChatMessage] {
+    let parser = ChatMessageParser()
+    let detector = try? NSDataDetector(types: NSTextCheckingResult.CheckingType.link.rawValue)
+    var results: [ChatMessage] = []
+    results.reserveCapacity(sources.count)
+
+    for source in sources {
+      guard !Task.isCancelled else { return [] }
+      results.append(
+        ChatMessage(
+          source: source,
+          catalog: emoteCatalog,
+          cheermotes: cheermoteCatalog,
+          parser: parser,
+          linkDetector: detector
+        )
+      )
+    }
+
+    return results
+  }
 
   func parse(
     source: IncomingChatMessage,
     emoteCatalog: ChannelEmoteCatalog,
-    cheermoteCatalog: ChannelCheermoteCatalog
+    cheermoteCatalog: ChannelCheermoteCatalog,
+    linkDetector: NSDataDetector? = nil
   ) -> ParsedChatMessageContent {
     var fragments = stripLeadingReplyMention(from: source.emoteFragments, reply: source.reply)
     let gigantifiedEmote = extractGigantifiedTwitchEmote(for: source.powerUp, from: &fragments)
 
-    var state = ParseState()
+    var state = ChatMessageParseState(
+      remainingBits: cheermoteCatalog.isEmpty ? 0 : max(source.bits ?? 0, 0),
+      emoteCatalog: emoteCatalog,
+      cheermoteCatalog: cheermoteCatalog,
+      linkDetector: linkDetector
+    )
     if let replyLogin = source.reply?.parentUserLogin?.lowercased(), !replyLogin.isEmpty {
       state.mentionedLogins.insert(replyLogin)
     }
 
-    var remainingBits = cheermoteCatalog.isEmpty ? 0 : max(source.bits ?? 0, 0)
     for fragment in fragments {
       switch fragment {
       case .twitchEmote(let name, let id):
         state.appendEmote(.twitch(name: name, id: id))
       case .text(let text):
-        parseTextFragment(
-          text,
-          remainingBits: &remainingBits,
-          emoteCatalog: emoteCatalog,
-          cheermoteCatalog: cheermoteCatalog,
-          into: &state
-        )
+        parseTextFragment(text, into: &state)
       }
     }
 
-    var seenLinks: Set<URL> = []
-    let uniqueLinks = state.links.filter { seenLinks.insert($0).inserted }
-
     return ParsedChatMessageContent(
       segments: state.segments,
-      inlineEmoteDefinitions: collectInlineDefinitions(from: state.segments),
+      inlineEmoteDefinitions: state.inlineEmoteDefinitions,
       gigantifiedEmote: gigantifiedEmote,
       mentionedLogins: state.mentionedLogins,
-      links: uniqueLinks
+      links: state.links
     )
   }
 
-  private func parseTextFragment(
-    _ text: String,
-    remainingBits: inout Int,
-    emoteCatalog: ChannelEmoteCatalog,
-    cheermoteCatalog: ChannelCheermoteCatalog,
-    into state: inout ParseState
-  ) {
+  private func parseTextFragment(_ text: String, into state: inout ChatMessageParseState) {
     var cursor = text.startIndex
 
     for match in text.matches(of: Self.nonWhitespaceRegex) {
       let token = String(text[match.range])
 
-      if remainingBits > 0,
-        let cheer = cheermoteCatalog.match(token: token),
-        cheer.bits <= remainingBits
+      if state.remainingBits > 0,
+        let cheer = state.cheermoteCatalog.match(token: token),
+        cheer.bits <= state.remainingBits
       {
         parsePlainSegment(String(text[cursor..<match.range.lowerBound]), into: &state)
-        remainingBits -= cheer.bits
-        state.segments.append(
-          .cheermote(
-            ChatCheermoteOccurrence(
-              definition: cheer.emoteDefinition,
-              bits: cheer.bits,
-              colorHex: cheer.tier.colorHex
-            )
+        state.remainingBits -= cheer.bits
+        state.appendCheermote(
+          ChatCheermoteOccurrence(
+            definition: cheer.emoteDefinition,
+            bits: cheer.bits,
+            colorHex: cheer.tier.colorHex
           )
         )
         cursor = match.range.upperBound
-      } else if let definition = emoteCatalog.definition(named: token) {
+      } else if let definition = state.emoteCatalog.definition(named: token) {
         parsePlainSegment(String(text[cursor..<match.range.lowerBound]), into: &state)
         state.appendEmote(definition)
         cursor = match.range.upperBound
@@ -166,10 +222,10 @@ struct ChatMessageParser {
     return .twitch(name: name, id: id)
   }
 
-  private func parsePlainSegment(_ text: String, into state: inout ParseState) {
+  private func parsePlainSegment(_ text: String, into state: inout ChatMessageParseState) {
     guard !text.isEmpty else { return }
 
-    let detectedLinks = detectLinks(in: text)
+    let detectedLinks = detectLinks(in: text, using: state.linkDetector)
     guard !detectedLinks.isEmpty else {
       parseMentions(in: text[...], into: &state)
       return
@@ -180,8 +236,7 @@ struct ChatMessageParser {
       if cursor < match.range.lowerBound {
         parseMentions(in: text[cursor..<match.range.lowerBound], into: &state)
       }
-      state.segments.append(.link(text: String(text[match.range]), url: match.url))
-      state.links.append(match.url)
+      state.appendLink(text: String(text[match.range]), url: match.url)
       cursor = match.range.upperBound
     }
 
@@ -190,7 +245,7 @@ struct ChatMessageParser {
     }
   }
 
-  private func parseMentions(in text: Substring, into state: inout ParseState) {
+  private func parseMentions(in text: Substring, into state: inout ChatMessageParseState) {
     var cursor = text.startIndex
 
     for tokenMatch in text.matches(of: Self.nonWhitespaceRegex) {
@@ -206,28 +261,6 @@ struct ChatMessageParser {
     }
 
     state.appendPlainText(text[cursor...])
-  }
-
-  private func collectInlineDefinitions(from segments: [ChatMessageSegment]) -> [EmoteDefinition] {
-    var seen: Set<EmoteDefinition> = []
-    var definitions: [EmoteDefinition] = []
-
-    for segment in segments {
-      switch segment {
-      case .emote(let occurrence):
-        for definition in occurrence.definitions where seen.insert(definition).inserted {
-          definitions.append(definition)
-        }
-      case .cheermote(let cheermote):
-        if seen.insert(cheermote.definition).inserted {
-          definitions.append(cheermote.definition)
-        }
-      case .text, .mention, .link:
-        break
-      }
-    }
-
-    return definitions
   }
 
   private func stripLeadingReplyMention(
@@ -263,11 +296,26 @@ struct ChatMessageParser {
     return fragments
   }
 
-  private func detectLinks(in text: String) -> [(range: Range<String.Index>, url: URL)] {
-    guard text.contains(".") || text.contains("://"),
-      let detector = Self.linkDetector
-    else { return [] }
+  private func detectLinks(
+    in text: String,
+    using localDetector: NSDataDetector?
+  ) -> [(range: Range<String.Index>, url: URL)] {
+    guard text.contains(".") || text.contains("://") else { return [] }
 
+    if let localDetector {
+      return Self.matchLinks(in: text, using: localDetector)
+    }
+
+    return Self.sharedLinkDetector.withLock { detector in
+      guard let detector else { return [] }
+      return Self.matchLinks(in: text, using: detector)
+    }
+  }
+
+  private static func matchLinks(
+    in text: String,
+    using detector: NSDataDetector
+  ) -> [(range: Range<String.Index>, url: URL)] {
     let nsRange = NSRange(text.startIndex..<text.endIndex, in: text)
     return detector.matches(in: text, options: [], range: nsRange).compactMap { match in
       guard let url = match.url,

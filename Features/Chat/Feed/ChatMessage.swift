@@ -59,12 +59,12 @@ struct ChatMessage: Equatable, Identifiable, Sendable {
     return content.mentionedLogins.contains(normalized)
   }
 
-  @MainActor
   init(
     source: IncomingChatMessage,
     catalog: ChannelEmoteCatalog,
     cheermotes: ChannelCheermoteCatalog = ChannelCheermoteCatalog(channelID: ""),
-    parser: ChatMessageParser
+    parser: ChatMessageParser,
+    linkDetector: NSDataDetector? = nil
   ) {
     self.source = source
     self.hasProvisionalEmotes = !catalog.isComplete
@@ -72,7 +72,8 @@ struct ChatMessage: Equatable, Identifiable, Sendable {
     self.content = parser.parse(
       source: source,
       emoteCatalog: catalog,
-      cheermoteCatalog: cheermotes
+      cheermoteCatalog: cheermotes,
+      linkDetector: linkDetector
     )
   }
 }
