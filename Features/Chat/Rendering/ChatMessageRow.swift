@@ -1,6 +1,6 @@
 import EmoteRendering
 import Emotes
-import ImageCache
+import ImageLoading
 import Shared
 import SwiftUI
 
@@ -12,7 +12,7 @@ struct ChatMessageRow: View {
   @Environment(\.openURL) private var openURL
   @Environment(AppPreferences.self) private var preferences
   @Environment(EmotePlaybackCoordinator.self) private var coordinator
-  @Environment(StaticImageCache.self) private var staticImages
+  @Environment(ImageLoader.self) private var imageLoader
 
   @ScaledMetric(relativeTo: .body) private var badgeSize = 18.0
 
@@ -43,7 +43,7 @@ struct ChatMessageRow: View {
     let badgeSnapshot = ChatBadgeRenderSnapshot(
       badges: resolvedBadges,
       displayScale: displayScale,
-      cache: staticImages
+      loader: imageLoader
     )
 
     let emotes = emoteSession.snapshot(

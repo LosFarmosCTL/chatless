@@ -1,6 +1,6 @@
 import CoreGraphics
 import Foundation
-import ImageCache
+import ImageLoading
 import SwiftUI
 import UIKit
 
@@ -25,13 +25,13 @@ struct ChatBadgeRenderSnapshot {
   init(
     badges: [ResolvedChatBadge],
     displayScale: CGFloat,
-    cache: StaticImageCache
+    loader: ImageLoader
   ) {
     var images: [URL: UIImage] = [:]
 
     for badge in badges {
       let url = badge.definition.imageURL(for: displayScale)
-      if let image = cache.image(for: url) {
+      if let image = loader.image(for: url) {
         images[url] = image
       }
     }

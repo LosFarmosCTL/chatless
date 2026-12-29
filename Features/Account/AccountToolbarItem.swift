@@ -1,5 +1,6 @@
 import Auth
 import AuthenticationServices
+import ImageLoading
 import SwiftData
 import SwiftUI
 
@@ -52,7 +53,7 @@ public struct AccountToolbarItem: ToolbarContent {
           Picker("Account", selection: accountBinding) {
             ForEach(accounts) { account in
               Button(action: {}) {
-                AsyncImage(url: account.profileImageURL) { image in
+                RemoteImage(url: account.profileImageURL) { image in
                   // HACK: SwiftUIs native image rendering inside of a toolbar menu doesn't allow
                   // for the image to be clipped, so we have to render the clipped shape manually.
                   let renderer = ImageRenderer(
@@ -95,7 +96,7 @@ public struct AccountToolbarItem: ToolbarContent {
         if isLoading {
           ProgressView()
         } else if let profile = auth.activeAccount?.profile {
-          AsyncImage(url: profile.profileImageURL) { image in
+          RemoteImage(url: profile.profileImageURL) { image in
             image.resizable().scaledToFill()
               .clipShape(Circle())
           } placeholder: {

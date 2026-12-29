@@ -55,7 +55,7 @@ let project = Project(
         .target(name: "Auth"),
         .target(name: "TwitchSession"),
         .target(name: "EmoteRendering"),
-        .target(name: "ImageCache"),
+        .target(name: "ImageLoading"),
         .target(name: "Settings"),
         .external(name: "Twitch"),
 
@@ -112,9 +112,9 @@ let project = Project(
       dependencies: [.target(name: "Emotes"), .external(name: "SDWebImage")]
     ),
     .module(
-      name: "ImageCache",
-      bundleId: "app.chatless.Chatless.ImageCache",
-      sources: ["Core/ImageCache/**/*.swift"],
+      name: "ImageLoading",
+      bundleId: "app.chatless.Chatless.ImageLoading",
+      sources: ["Core/ImageLoading/**/*.swift"],
       dependencies: [.external(name: "SDWebImage")],
       includeShared: false
     ),
@@ -128,6 +128,7 @@ let project = Project(
       resources: ["Resources/Account/**"],
       dependencies: [
         .target(name: "Auth"),
+        .target(name: "ImageLoading"),
         .external(name: "Twitch"),
       ]
     ),
@@ -143,7 +144,7 @@ let project = Project(
         .external(name: "TwitchIRC"),
         .target(name: "Emotes"),
         .target(name: "EmoteRendering"),
-        .target(name: "ImageCache"),
+        .target(name: "ImageLoading"),
       ]
     ),
     .module(

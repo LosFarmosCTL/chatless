@@ -1,3 +1,4 @@
+import ImageLoading
 import SwiftUI
 
 public struct ChatListRowView: View {
@@ -21,7 +22,7 @@ public struct ChatListRowView: View {
 
   public var body: some View {
     HStack(spacing: 8) {
-      AsyncImage(url: URL(string: profileImageURL)) { image in
+      RemoteImage(url: URL(string: profileImageURL)) { image in
         image.resizable().scaledToFill()
       } placeholder: {
         Circle().fill(.gray.opacity(0.2))

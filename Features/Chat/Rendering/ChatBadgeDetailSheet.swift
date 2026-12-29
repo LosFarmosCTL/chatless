@@ -1,10 +1,8 @@
-import ImageCache
+import ImageLoading
 import Shared
 import SwiftUI
 
 struct ChatBadgeDetailSheet: View {
-  @Environment(StaticImageCache.self) private var staticImages
-
   let badge: ResolvedChatBadge
 
   var body: some View {
@@ -54,18 +52,15 @@ struct ChatBadgeDetailSheet: View {
     .fittedSheet()
   }
 
-  @ViewBuilder private var badgeArtwork: some View {
-    switch staticImages.state(for: badge.definition.imageURL4x) {
-    case .loaded(let image):
-      Image(uiImage: image)
+  private var badgeArtwork: some View {
+    RemoteImage(url: badge.definition.imageURL4x) { image in
+      image
         .resizable()
         .scaledToFit()
-    case .loading:
+    } placeholder: {
       ProgressView()
-    case .failed:
-      Button {
-        staticImages.retry(url: badge.definition.imageURL4x)
-      } label: {
+    } failure: { retry in
+      Button(action: retry) {
         Image(systemName: "arrow.clockwise.circle")
           .font(.title)
           .foregroundStyle(.secondary)
