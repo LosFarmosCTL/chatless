@@ -103,8 +103,7 @@ struct ChatMessageParser {
               ChatCheermoteOccurrence(
                 definition: cheer.emoteDefinition,
                 bits: cheer.bits,
-                colorHex: cheer.tier.colorHex,
-                rawText: token
+                colorHex: cheer.tier.colorHex
               )
             )
           )

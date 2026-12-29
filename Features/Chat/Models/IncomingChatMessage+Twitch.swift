@@ -95,14 +95,19 @@ extension IncomingChatMessage {
     if let parent = irc.replyParent, let parentID = parent.id ?? fallbackID {
       return ChatReplyContext(
         parentMessageID: parentID,
-        parentUserID: parent.userID,
         parentUserLogin: parent.userLogin,
         parentDisplayName: parent.displayName,
-        parentMessageBody: parent.message,
-        threadMessageID: irc.replyThreadParent?.messageID
+        parentMessageBody: parent.message
       )
     }
-    return fallbackID.map { ChatReplyContext(parentMessageID: $0) }
+    return fallbackID.map {
+      ChatReplyContext(
+        parentMessageID: $0,
+        parentUserLogin: nil,
+        parentDisplayName: nil,
+        parentMessageBody: nil
+      )
+    }
   }
 
   private static func extractEventSubReply(
@@ -112,14 +117,19 @@ extension IncomingChatMessage {
     if let parent = eventSub.reply {
       return ChatReplyContext(
         parentMessageID: parent.parentID,
-        parentUserID: parent.parentUserID,
         parentUserLogin: parent.parentUserLogin,
         parentDisplayName: parent.parentUserDisplayName,
-        parentMessageBody: parent.parentBody,
-        threadMessageID: parent.threadID
+        parentMessageBody: parent.parentBody
       )
     }
-    return fallbackID.map { ChatReplyContext(parentMessageID: $0) }
+    return fallbackID.map {
+      ChatReplyContext(
+        parentMessageID: $0,
+        parentUserLogin: nil,
+        parentDisplayName: nil,
+        parentMessageBody: nil
+      )
+    }
   }
 
   private static func extractIRCHighlight(_ irc: PrivateMessage) -> ChatMessageHighlight? {
@@ -176,18 +186,13 @@ extension IncomingChatMessage {
     message: Twitch.ChatMessage,
     eventSub: ChannelChatMessageEvent?
   ) -> ChatSharedOrigin? {
-    let isSourceOnly = (message.isSourceOnly ?? eventSub?.isSourceOnly) == true
     guard let sourceChannelID = message.sourceChannelID ?? eventSub?.sourceBroadcasterID,
       !sourceChannelID.isEmpty
     else { return nil }
 
     return ChatSharedOrigin(
       channelID: sourceChannelID,
-      messageID: message.sourceMessageID ?? eventSub?.sourceMessageID,
-      channelLogin: eventSub?.sourceBroadcasterLogin,
-      channelDisplayName: eventSub?.sourceBroadcasterDisplayName,
-      badges: message.sourceBadges ?? [],
-      isSourceOnly: isSourceOnly
+      badges: message.sourceBadges ?? []
     )
   }
 }

@@ -116,7 +116,7 @@ struct ChatMessageRow: View {
 
   private var sharedAvatarURL: URL? {
     message.source.sharedOrigin.flatMap {
-      sharedChatChannels.channel(for: $0.channelID)?.profileImageURL
+      sharedChatChannels.avatarURL(for: $0.channelID)
     }
   }
 

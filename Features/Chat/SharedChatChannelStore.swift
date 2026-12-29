@@ -3,20 +3,10 @@ import Observation
 import Twitch
 import TwitchSession
 
-struct SharedChatChannelInfo: Hashable, Sendable {
-  let id: String
-  let login: String
-  let displayName: String
-  let profileImageURL: URL?
-
-  var preferredName: String {
-    displayName.isEmpty ? login : displayName
-  }
-}
-
 @MainActor
 @Observable private final class SharedChatChannelEntry {
-  var info: SharedChatChannelInfo?
+  var avatarURL: URL?
+  @ObservationIgnored var isLoaded = false
 }
 
 @MainActor
@@ -47,27 +37,23 @@ final class SharedChatChannelStore {
 
   func seedChannelInfo(_ users: [Twitch.User]) {
     for user in users {
-      let info = SharedChatChannelInfo(
-        id: user.id,
-        login: user.login,
-        displayName: user.displayName,
-        profileImageURL: URL(string: user.profileImageURL)
-      )
+      let avatarURL = URL(string: user.profileImageURL)
       retryAfter[user.id] = nil
       let entry = entry(for: user.id)
-      if entry.info != info {
-        entry.info = info
+      entry.isLoaded = true
+      if entry.avatarURL != avatarURL {
+        entry.avatarURL = avatarURL
       }
     }
   }
 
-  func channel(for channelID: String) -> SharedChatChannelInfo? {
-    entry(for: channelID).info
+  func avatarURL(for channelID: String) -> URL? {
+    entry(for: channelID).avatarURL
   }
 
   func ensureLoaded(channelID: String) {
     guard !channelID.isEmpty,
-      entries[channelID]?.info == nil,
+      entries[channelID]?.isLoaded != true,
       inFlight[channelID] == nil,
       let currentContext = context
     else { return }

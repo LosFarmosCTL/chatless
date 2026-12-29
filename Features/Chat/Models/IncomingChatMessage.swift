@@ -3,33 +3,15 @@ import Twitch
 
 struct ChatReplyContext: Equatable, Sendable {
   let parentMessageID: String
-  let parentUserID: String?
   let parentUserLogin: String?
   let parentDisplayName: String?
   let parentMessageBody: String?
-  let threadMessageID: String?
 
   var parentAuthorName: String {
     if let parentDisplayName, !parentDisplayName.isEmpty {
       return parentDisplayName
     }
     return parentUserLogin ?? ""
-  }
-
-  init(
-    parentMessageID: String,
-    parentUserID: String? = nil,
-    parentUserLogin: String? = nil,
-    parentDisplayName: String? = nil,
-    parentMessageBody: String? = nil,
-    threadMessageID: String? = nil
-  ) {
-    self.parentMessageID = parentMessageID
-    self.parentUserID = parentUserID
-    self.parentUserLogin = parentUserLogin
-    self.parentDisplayName = parentDisplayName
-    self.parentMessageBody = parentMessageBody
-    self.threadMessageID = threadMessageID
   }
 }
 
@@ -46,27 +28,7 @@ enum ChatMessagePowerUp: Equatable, Sendable {
 
 struct ChatSharedOrigin: Equatable, Sendable {
   let channelID: String
-  let messageID: String?
-  let channelLogin: String?
-  let channelDisplayName: String?
   let badges: [ChatBadge]
-  let isSourceOnly: Bool
-
-  init(
-    channelID: String,
-    messageID: String? = nil,
-    channelLogin: String? = nil,
-    channelDisplayName: String? = nil,
-    badges: [ChatBadge] = [],
-    isSourceOnly: Bool = false
-  ) {
-    self.channelID = channelID
-    self.messageID = messageID
-    self.channelLogin = channelLogin
-    self.channelDisplayName = channelDisplayName
-    self.badges = badges
-    self.isSourceOnly = isSourceOnly
-  }
 }
 
 struct IncomingChatMessage: Equatable, Identifiable, Sendable {
@@ -106,45 +68,5 @@ struct IncomingChatMessage: Equatable, Identifiable, Sendable {
       return sharedOrigin.channelID
     }
     return channelID
-  }
-
-  init(
-    id: String,
-    channelID: String,
-    authorID: String,
-    authorLogin: String,
-    authorDisplayName: String,
-    authorColorHex: String? = nil,
-    badges: [ChatBadge] = [],
-    sentAt: Date? = nil,
-    rawText: String,
-    isAction: Bool = false,
-    twitchEmotes: [ChatEmote] = [],
-    reply: ChatReplyContext? = nil,
-    isFirstMessage: Bool = false,
-    isReturningChatter: Bool = false,
-    highlight: ChatMessageHighlight? = nil,
-    powerUp: ChatMessagePowerUp? = nil,
-    bits: Int? = nil,
-    sharedOrigin: ChatSharedOrigin? = nil
-  ) {
-    self.id = id
-    self.channelID = channelID
-    self.authorID = authorID
-    self.authorLogin = authorLogin
-    self.authorDisplayName = authorDisplayName
-    self.authorColorHex = authorColorHex
-    self.badges = badges
-    self.sentAt = sentAt
-    self.rawText = rawText
-    self.isAction = isAction
-    self.twitchEmotes = twitchEmotes
-    self.reply = reply
-    self.isFirstMessage = isFirstMessage
-    self.isReturningChatter = isReturningChatter
-    self.highlight = highlight
-    self.powerUp = powerUp
-    self.bits = bits
-    self.sharedOrigin = sharedOrigin
   }
 }

@@ -5,7 +5,6 @@ struct ChatCheermoteOccurrence: Hashable, Sendable {
   let definition: EmoteDefinition
   let bits: Int
   let colorHex: String
-  let rawText: String
 }
 
 enum ChatMessageSegment: Hashable, Sendable {
