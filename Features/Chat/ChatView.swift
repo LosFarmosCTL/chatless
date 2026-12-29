@@ -16,8 +16,6 @@ public struct ChatView: View {
     VStack(spacing: 0) {
       ChatFeedView(
         feed: state.feed,
-        badges: channelStore.badges,
-        sharedChatChannels: channelStore.sharedChatChannels,
         replyingToMessageID: state.composer.replyTarget?.messageID,
         onReply: { state.composer.beginReply(to: $0) }
       )

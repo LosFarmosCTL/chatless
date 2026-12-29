@@ -11,6 +11,7 @@ struct ChatMessageRow: View {
   @Environment(\.timeZone) private var timeZone
   @Environment(\.openURL) private var openURL
   @Environment(AppPreferences.self) private var preferences
+  @Environment(ChannelStore.self) private var channelStore
   @Environment(EmotePlaybackCoordinator.self) private var coordinator
   @Environment(ImageLoader.self) private var imageLoader
 
@@ -21,8 +22,6 @@ struct ChatMessageRow: View {
   @State private var inlineHitMap = InlineHitMap<ChatInlineHitTarget>()
 
   let message: ChatMessage
-  let badges: ChatBadgeStore
-  let sharedChatChannels: SharedChatChannelStore
   let currentUserLogin: String?
   let emoteHeight: CGFloat
   let visibilityScope: UUID
@@ -108,7 +107,7 @@ struct ChatMessageRow: View {
 
   private var resolvedBadges: [ResolvedChatBadge] {
     guard preferences.chat.showBadges else { return [] }
-    return badges.resolveBadges(
+    return channelStore.badges.resolveBadges(
       message.source.effectiveBadges,
       in: message.source.badgeChannelID
     )
@@ -116,7 +115,7 @@ struct ChatMessageRow: View {
 
   private var sharedAvatarURL: URL? {
     message.source.sharedOrigin.flatMap {
-      sharedChatChannels.avatarURL(for: $0.channelID)
+      channelStore.sharedChatChannels.avatarURL(for: $0.channelID)
     }
   }
 

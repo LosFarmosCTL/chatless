@@ -14,8 +14,6 @@ struct ChatFeedView: View {
   @State private var presentedBadge: ResolvedChatBadge?
 
   let feed: ChatFeedStore
-  let badges: ChatBadgeStore
-  let sharedChatChannels: SharedChatChannelStore
   let replyingToMessageID: String?
   let onReply: (ChatMessage) -> Void
 
@@ -25,8 +23,6 @@ struct ChatFeedView: View {
         ForEach(feed.messages) { message in
           ChatMessageRow(
             message: message,
-            badges: badges,
-            sharedChatChannels: sharedChatChannels,
             currentUserLogin: auth.activeAccount?.profile.login,
             emoteHeight: emoteHeight,
             visibilityScope: visibilityScope,
