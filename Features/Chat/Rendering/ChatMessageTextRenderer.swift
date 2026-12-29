@@ -40,8 +40,33 @@ struct ChatBadgeRenderSnapshot {
     self.images = images
   }
 
-  func image(for url: URL) -> UIImage? {
-    images[url]
+  func draw(
+    url: URL,
+    in bounds: CGRect,
+    context: inout GraphicsContext,
+    resolvedImages: inout [URL: GraphicsContext.ResolvedImage]
+  ) {
+    if let image = images[url] {
+      let resolved = resolvedImages[url] ?? context.resolve(Image(uiImage: image))
+      resolvedImages[url] = resolved
+      context.draw(resolved, in: squareRect(in: bounds, scale: 1))
+    } else {
+      let rect = squareRect(in: bounds, scale: 0.85)
+      context.fill(
+        Path(roundedRect: rect, cornerRadius: rect.width * 0.2),
+        with: .color(.secondary.opacity(0.18))
+      )
+    }
+  }
+
+  private func squareRect(in bounds: CGRect, scale: CGFloat) -> CGRect {
+    let side = min(bounds.width, bounds.height) * scale
+    return CGRect(
+      x: bounds.midX - side / 2,
+      y: bounds.midY - side / 2,
+      width: side,
+      height: side
+    )
   }
 }
 
@@ -58,32 +83,12 @@ struct ChatMessageTextRenderer: @MainActor TextRenderer {
       if let badgeAttribute = run[ChatBadgeTextAttribute.self] {
         let bounds = run.typographicBounds.rect
         regions.append(InlineHitRegion(value: .badge(badgeAttribute.badge), rect: bounds))
-
-        if let image = badges.image(for: badgeAttribute.url) {
-          let resolved =
-            resolvedBadges[badgeAttribute.url] ?? context.resolve(Image(uiImage: image))
-          resolvedBadges[badgeAttribute.url] = resolved
-          let side = min(bounds.width, bounds.height)
-          let rect = CGRect(
-            x: bounds.midX - side / 2,
-            y: bounds.midY - side / 2,
-            width: side,
-            height: side
-          )
-          context.draw(resolved, in: rect)
-        } else {
-          let side = min(bounds.width, bounds.height) * 0.85
-          let rect = CGRect(
-            x: bounds.midX - side / 2,
-            y: bounds.midY - side / 2,
-            width: side,
-            height: side
-          )
-          context.fill(
-            Path(roundedRect: rect, cornerRadius: side * 0.2),
-            with: .color(.secondary.opacity(0.18))
-          )
-        }
+        badges.draw(
+          url: badgeAttribute.url,
+          in: bounds,
+          context: &context,
+          resolvedImages: &resolvedBadges
+        )
         return
       }
 
