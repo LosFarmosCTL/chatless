@@ -34,7 +34,7 @@ struct ChatMessageRow: View {
   var body: some View {
     let resolvedBadges = self.resolvedBadges
     let sharedAvatarURL = self.sharedAvatarURL
-    let badgeSnapshot = ChatBadgeRenderSnapshot(
+    let inlineImages = ChatInlineImageSnapshot(
       badges: resolvedBadges,
       sharedAvatarURL: sharedAvatarURL,
       displayScale: displayScale,
@@ -68,7 +68,7 @@ struct ChatMessageRow: View {
         replyHeader(reply)
       }
 
-      messageText(text, emotes: emotes, badgeSnapshot: badgeSnapshot)
+      messageText(text, emotes: emotes, inlineImages: inlineImages)
 
       if let gigantified = message.content.gigantifiedEmote {
         gigantifiedEmoteView(gigantified)
@@ -136,14 +136,14 @@ struct ChatMessageRow: View {
   private func messageText(
     _ text: Text,
     emotes: EmoteTextRenderSnapshot,
-    badgeSnapshot: ChatBadgeRenderSnapshot
+    inlineImages: ChatInlineImageSnapshot
   ) -> some View {
     text
       .font(.body)
       .textRenderer(
         ChatMessageTextRenderer(
           emotes: emotes,
-          badges: badgeSnapshot,
+          inlineImages: inlineImages,
           hitMap: inlineHitMap
         )
       )

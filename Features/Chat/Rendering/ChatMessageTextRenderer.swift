@@ -24,7 +24,7 @@ enum ChatInlineHitTarget: Equatable {
 }
 
 @MainActor
-struct ChatBadgeRenderSnapshot {
+struct ChatInlineImageSnapshot {
   let images: [URL: UIImage]
 
   init(
@@ -49,7 +49,7 @@ struct ChatBadgeRenderSnapshot {
     self.images = images
   }
 
-  func draw(
+  func drawBadge(
     url: URL,
     in bounds: CGRect,
     context: inout GraphicsContext,
@@ -102,20 +102,20 @@ struct ChatBadgeRenderSnapshot {
 
 struct ChatMessageTextRenderer: @MainActor TextRenderer {
   let emotes: EmoteTextRenderSnapshot
-  let badges: ChatBadgeRenderSnapshot
+  let inlineImages: ChatInlineImageSnapshot
   let hitMap: InlineHitMap<ChatInlineHitTarget>
 
   @MainActor func draw(layout: Text.Layout, in context: inout GraphicsContext) {
     var regions: [InlineHitRegion<ChatInlineHitTarget>] = []
-    var resolvedBadges: [URL: GraphicsContext.ResolvedImage] = [:]
+    var resolvedImages: [URL: GraphicsContext.ResolvedImage] = [:]
 
     emotes.draw(layout: layout, in: &context) { run, context in
       if let sharedAvatar = run[ChatSharedAvatarTextAttribute.self] {
-        badges.drawCircularAvatar(
+        inlineImages.drawCircularAvatar(
           url: sharedAvatar.url,
           in: run.typographicBounds.rect,
           context: &context,
-          resolvedImages: &resolvedBadges
+          resolvedImages: &resolvedImages
         )
         return
       }
@@ -123,11 +123,11 @@ struct ChatMessageTextRenderer: @MainActor TextRenderer {
       if let badgeAttribute = run[ChatBadgeTextAttribute.self] {
         let bounds = run.typographicBounds.rect
         regions.append(InlineHitRegion(value: .badge(badgeAttribute.badge), rect: bounds))
-        badges.draw(
+        inlineImages.drawBadge(
           url: badgeAttribute.url,
           in: bounds,
           context: &context,
-          resolvedImages: &resolvedBadges
+          resolvedImages: &resolvedImages
         )
         return
       }
