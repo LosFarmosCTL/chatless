@@ -32,49 +32,27 @@ struct ChatMessageRow: View {
   let onReply: (ChatMessage) -> Void
 
   var body: some View {
-    let resolvedBadges =
-      preferences.chat.showBadges
-      ? badges.resolveBadges(
-        message.source.effectiveBadges,
-        in: message.source.badgeChannelID
-      )
-      : []
-
-    let sharedAvatarURL = message.source.sharedOrigin.flatMap {
-      sharedChatChannels.channel(for: $0.channelID)?.profileImageURL
-    }
-
+    let resolvedBadges = self.resolvedBadges
+    let sharedAvatarURL = self.sharedAvatarURL
     let badgeSnapshot = ChatBadgeRenderSnapshot(
       badges: resolvedBadges,
       sharedAvatarURL: sharedAvatarURL,
       displayScale: displayScale,
       loader: imageLoader
     )
-
     let emotes = emoteSession.snapshot(
       definitions: message.content.inlineEmoteDefinitions,
       emoteHeight: emoteHeight,
       pixelHeight: pixelHeight,
       coordinator: coordinator
     )
-
     let text = textCache.text(
       message: message,
       badges: resolvedBadges,
       sharedAvatarURL: sharedAvatarURL,
       emotes: emotes,
-      style: .init(
-        emoteHeight: emoteHeight,
-        badgeSize: badgeSize,
-        showTimestamps: preferences.chat.showTimestamps,
-        displayScale: displayScale,
-        colorScheme: colorScheme,
-        currentUserLogin: currentUserLogin?.lowercased(),
-        locale: locale,
-        timeZone: timeZone
-      )
+      style: textStyle
     )
-
     let decoration = ChatMessageRowDecoration(
       message: message,
       isMentioningCurrentUser: message.mentionsUser(login: currentUserLogin),
@@ -90,45 +68,10 @@ struct ChatMessageRow: View {
         replyHeader(reply)
       }
 
-      text
-        .font(.body)
-        .textRenderer(
-          ChatMessageTextRenderer(
-            emotes: emotes,
-            badges: badgeSnapshot,
-            hitMap: inlineHitMap
-          )
-        )
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .contentShape(.rect)
-        .onTapGesture(count: 1, coordinateSpace: .local) { location in
-          if let exact = inlineHitMap.exactValue(at: location) {
-            handleInlineTap(exact)
-          } else if let exactEmote = emoteSession.exactEmote(at: location) {
-            onEmoteTap(exactEmote)
-          } else if let paddedBadge = inlineHitMap.paddedValue(
-            at: location,
-            padding: 5,
-            where: {
-              if case .badge = $0 { return true }
-              return false
-            }
-          ) {
-            handleInlineTap(paddedBadge)
-          } else if let paddedEmote = emoteSession.emote(at: location) {
-            onEmoteTap(paddedEmote)
-          }
-        }
+      messageText(text, emotes: emotes, badgeSnapshot: badgeSnapshot)
 
       if let gigantified = message.content.gigantifiedEmote {
-        Button {
-          onEmoteTap(gigantified)
-        } label: {
-          AnimatedEmote(definition: gigantified, quality: .highestAvailable)
-            .frame(width: 84, height: 84)
-        }
-        .buttonStyle(.plain)
-        .padding(.top, 2)
+        gigantifiedEmoteView(gigantified)
       }
     }
     .padding(.leading, decoration.accentColor == nil ? 12 : 14)
@@ -153,22 +96,7 @@ struct ChatMessageRow: View {
     .accessibilityElement(children: .ignore)
     .accessibilityLabel(message.accessibilityText)
     .accessibilityActions {
-      if canReply {
-        Button("Reply to \(message.author)") { onReply(message) }
-      }
-      ForEach(resolvedBadges) { badge in
-        Button("Show \(badge.definition.title) badge") { onBadgeTap(badge) }
-      }
-      ForEach(accessibilityEmotes, id: \.self) { definition in
-        if definition.kind == .cheermote {
-          Button("Show \(definition.name) cheermote") { onEmoteTap(definition) }
-        } else {
-          Button("Show \(definition.name) emote") { onEmoteTap(definition) }
-        }
-      }
-      ForEach(message.content.links, id: \.self) { url in
-        Button("Open \(url.host() ?? url.absoluteString)") { openURL(url) }
-      }
+      rowAccessibilityActions(resolvedBadges: resolvedBadges)
     }
     .tracksChatEmoteVisibility(
       for: message,
@@ -178,12 +106,108 @@ struct ChatMessageRow: View {
     )
   }
 
+  private var resolvedBadges: [ResolvedChatBadge] {
+    guard preferences.chat.showBadges else { return [] }
+    return badges.resolveBadges(
+      message.source.effectiveBadges,
+      in: message.source.badgeChannelID
+    )
+  }
+
+  private var sharedAvatarURL: URL? {
+    message.source.sharedOrigin.flatMap {
+      sharedChatChannels.channel(for: $0.channelID)?.profileImageURL
+    }
+  }
+
+  private var textStyle: ChatMessageTextCache.Style {
+    .init(
+      emoteHeight: emoteHeight,
+      badgeSize: badgeSize,
+      showTimestamps: preferences.chat.showTimestamps,
+      displayScale: displayScale,
+      colorScheme: colorScheme,
+      currentUserLogin: currentUserLogin?.lowercased(),
+      locale: locale,
+      timeZone: timeZone
+    )
+  }
+
+  private func messageText(
+    _ text: Text,
+    emotes: EmoteTextRenderSnapshot,
+    badgeSnapshot: ChatBadgeRenderSnapshot
+  ) -> some View {
+    text
+      .font(.body)
+      .textRenderer(
+        ChatMessageTextRenderer(
+          emotes: emotes,
+          badges: badgeSnapshot,
+          hitMap: inlineHitMap
+        )
+      )
+      .frame(maxWidth: .infinity, alignment: .leading)
+      .contentShape(.rect)
+      .onTapGesture(count: 1, coordinateSpace: .local, perform: handleTap)
+  }
+
+  private func gigantifiedEmoteView(_ definition: EmoteDefinition) -> some View {
+    Button {
+      onEmoteTap(definition)
+    } label: {
+      AnimatedEmote(definition: definition, quality: .highestAvailable)
+        .frame(width: 84, height: 84)
+    }
+    .buttonStyle(.plain)
+    .padding(.top, 2)
+  }
+
+  private func handleTap(at location: CGPoint) {
+    if let exact = inlineHitMap.exactValue(at: location) {
+      handleInlineTap(exact)
+    } else if let exactEmote = emoteSession.exactEmote(at: location) {
+      onEmoteTap(exactEmote)
+    } else if let paddedBadge = inlineHitMap.paddedValue(
+      at: location,
+      padding: 5,
+      where: {
+        if case .badge = $0 { return true }
+        return false
+      }
+    ) {
+      handleInlineTap(paddedBadge)
+    } else if let paddedEmote = emoteSession.emote(at: location) {
+      onEmoteTap(paddedEmote)
+    }
+  }
+
   private func handleInlineTap(_ target: ChatInlineHitTarget) {
     switch target {
     case .badge(let badge):
       onBadgeTap(badge)
     case .link(let url):
       openURL(url)
+    }
+  }
+
+  @ViewBuilder
+  private func rowAccessibilityActions(resolvedBadges: [ResolvedChatBadge]) -> some View {
+    if canReply {
+      Button("Reply to \(message.author)") { onReply(message) }
+    }
+    ForEach(resolvedBadges) { badge in
+      Button("Show \(badge.definition.title) badge") { onBadgeTap(badge) }
+    }
+    ForEach(accessibilityEmotes, id: \.self) { definition in
+      if definition.kind == .cheermote {
+        Button("Show \(definition.name) cheermote") { onEmoteTap(definition) }
+      } else {
+        Button("Show \(definition.name) emote") { onEmoteTap(definition) }
+      }
+    }
+    ForEach(message.content.links, id: \.self) { url in
+      Button("Open \(url.host() ?? url.absoluteString)") { openURL(url) }
     }
   }
 
