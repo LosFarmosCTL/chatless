@@ -87,28 +87,6 @@ public enum ImageLoadState {
     load(url, signal: signal)
   }
 
-  public func retryFailures() {
-    imageManager.removeAllFailedURLs()
-
-    for (url, signal) in signals where signal.didFail && !signal.isLoading {
-      signal.retryTask?.cancel()
-      signal.retryTask = nil
-      signal.didFail = false
-      signal.revision &+= 1
-      load(url, signal: signal)
-    }
-  }
-
-  public func clearMemory() {
-    imageCache.clearMemory()
-  }
-
-  public func clearDisk(completion: @escaping @MainActor () -> Void = {}) {
-    imageCache.clearDisk {
-      Task { @MainActor in completion() }
-    }
-  }
-
   private func cachedImage(for url: URL) -> UIImage? {
     guard let key = imageManager.cacheKey(for: url) else { return nil }
     return imageCache.imageFromMemoryCache(forKey: key)
