@@ -30,9 +30,11 @@ final class ChatBadgeStore {
   private let globalBox = BadgeSetBox()
   private var globalFetchedAt: Date?
   private var globalRetryAfter: Date?
+  private var diskCheckedGlobal = false
   private var channelBoxes: [String: BadgeSetBox] = [:]
   private var channelFetchedAt: [String: Date] = [:]
   private var channelRetryAfter: [String: Date] = [:]
+  private var diskCheckedChannels: Set<String> = []
 
   private var inFlightGlobal: InFlightTask?
   private var inFlightChannels: [String: InFlightTask] = [:]
@@ -55,6 +57,7 @@ final class ChatBadgeStore {
       channelBoxes[id] = nil
       channelFetchedAt[id] = nil
       channelRetryAfter[id] = nil
+      diskCheckedChannels.remove(id)
     }
 
     ensureGlobalLoaded()
@@ -113,6 +116,9 @@ final class ChatBadgeStore {
 
   private func ensureGlobalLoaded() {
     guard inFlightGlobal == nil, !isCoolingDown(globalRetryAfter) else { return }
+    if context == nil, diskCheckedGlobal {
+      return
+    }
     if let fetchedAt = globalFetchedAt,
       Date.now.timeIntervalSince(fetchedAt) < Self.cacheTTL,
       !globalBox.definitions.isEmpty
@@ -134,13 +140,15 @@ final class ChatBadgeStore {
   }
 
   private func loadGlobal(context currentContext: TwitchClientStore.Context?) async {
-    if globalBox.definitions.isEmpty,
+    if !diskCheckedGlobal, globalBox.definitions.isEmpty {
       let cached = await snapshots.load(CachedBadgeSnapshot.self, filename: "badges-global.json")
-    {
       guard !Task.isCancelled else { return }
-      installGlobal(cached.definitions, fetchedAt: cached.fetchedAt)
-      if Date.now.timeIntervalSince(cached.fetchedAt) < Self.cacheTTL {
-        return
+      diskCheckedGlobal = true
+      if let cached {
+        installGlobal(cached.definitions, fetchedAt: cached.fetchedAt)
+        if Date.now.timeIntervalSince(cached.fetchedAt) < Self.cacheTTL {
+          return
+        }
       }
     }
 
@@ -166,6 +174,9 @@ final class ChatBadgeStore {
 
   private func ensureChannelLoaded(for channelID: String) {
     guard inFlightChannels[channelID] == nil, !isCoolingDown(channelRetryAfter[channelID]) else {
+      return
+    }
+    if context == nil, diskCheckedChannels.contains(channelID) {
       return
     }
     if let fetchedAt = channelFetchedAt[channelID],
@@ -194,13 +205,15 @@ final class ChatBadgeStore {
     let filename =
       "badges-channel-\(JSONSnapshotDirectory.sanitizedFilenameComponent(channelID)).json"
 
-    if channelFetchedAt[channelID] == nil,
+    if !diskCheckedChannels.contains(channelID), channelFetchedAt[channelID] == nil {
       let cached = await snapshots.load(CachedBadgeSnapshot.self, filename: filename)
-    {
       guard !Task.isCancelled else { return }
-      installChannel(cached.definitions, for: channelID, fetchedAt: cached.fetchedAt)
-      if Date.now.timeIntervalSince(cached.fetchedAt) < Self.cacheTTL {
-        return
+      diskCheckedChannels.insert(channelID)
+      if let cached {
+        installChannel(cached.definitions, for: channelID, fetchedAt: cached.fetchedAt)
+        if Date.now.timeIntervalSince(cached.fetchedAt) < Self.cacheTTL {
+          return
+        }
       }
     }
 
