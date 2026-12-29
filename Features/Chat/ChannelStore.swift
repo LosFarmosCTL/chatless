@@ -46,7 +46,7 @@ import TwitchSession
 
     chat?.onMessage = { [weak self] message in
       if let sharedOrigin = message.sharedOrigin {
-        self?.badges.ensureSourceChannelLoaded(channelID: sharedOrigin.channelID)
+        self?.badges.ensureLoaded(channelID: sharedOrigin.channelID)
         self?.sharedChatChannels.ensureLoaded(channelID: sharedOrigin.channelID)
       }
       self?.channels[message.channelID]?.receive(message)
@@ -123,11 +123,13 @@ import TwitchSession
       resolvedChannels[id] = nil
     }
 
-    for id in ids { channel(for: id) }
+    for id in ids {
+      channel(for: id)
+      badges.ensureLoaded(channelID: id)
+      cheermotes.ensureLoaded(channelID: id)
+    }
 
     catalogs.syncChannels(ids)
-    badges.syncChannels(ids, retainedSourceIDs: retainedSharedChatSourceIDs())
-    cheermotes.syncChannels(ids)
     events.syncChannels(to: ids, context: context)
     chat?.sync(to: resolvedChannels)
 
@@ -172,29 +174,12 @@ import TwitchSession
       state.composer.dismissFeedback()
     }
 
-    let retainedSources = retainedSharedChatSourceIDs()
     events.syncChannels(to: savedChannelIDs, context: context)
-    badges.apply(context: context, retainedSourceIDs: retainedSources)
+    badges.apply(context: context)
     cheermotes.apply(context: context)
     sharedChatChannels.apply(context: context)
 
-    for sourceID in retainedSources {
-      sharedChatChannels.ensureLoaded(channelID: sourceID)
-    }
-
     for id in savedChannelIDs { scheduleRefresh(for: id) }
-  }
-
-  private func retainedSharedChatSourceIDs() -> Set<String> {
-    var ids: Set<String> = []
-    for state in channels.values {
-      for message in state.feed.messages {
-        if let sourceID = message.source.sharedOrigin?.channelID, !sourceID.isEmpty {
-          ids.insert(sourceID)
-        }
-      }
-    }
-    return ids
   }
 
   public func setSceneActive(_ active: Bool) {

@@ -45,15 +45,6 @@ public final class KeyedLoadCoordinator<Key: Hashable> {
     retryAfter[key] = nil
   }
 
-  public func prune(keeping retained: Set<Key>) {
-    for key in Set(inFlight.keys).subtracting(retained) {
-      inFlight.removeValue(forKey: key)?.task.cancel()
-    }
-    for key in Set(retryAfter.keys).subtracting(retained) {
-      retryAfter[key] = nil
-    }
-  }
-
   public func reset() {
     cancelAll()
     retryAfter.removeAll()

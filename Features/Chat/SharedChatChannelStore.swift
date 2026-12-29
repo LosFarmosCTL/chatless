@@ -13,6 +13,7 @@ import TwitchSession
 @MainActor
 final class SharedChatChannelStore {
   private var context: TwitchClientStore.Context?
+  private var requestedChannelIDs: Set<String> = []
   private var entries: [String: SharedChatChannelEntry] = [:]
   private let loads = KeyedLoadCoordinator<String>()
 
@@ -21,6 +22,12 @@ final class SharedChatChannelStore {
 
     loads.reset()
     self.context = context
+
+    guard context != nil else { return }
+
+    for id in requestedChannelIDs {
+      ensureLoaded(channelID: id)
+    }
   }
 
   func seedChannelInfo(_ users: [Twitch.User]) {
@@ -40,10 +47,10 @@ final class SharedChatChannelStore {
   }
 
   func ensureLoaded(channelID: String) {
-    guard !channelID.isEmpty,
-      entries[channelID]?.isLoaded != true,
-      let currentContext = context
-    else { return }
+    guard !channelID.isEmpty else { return }
+
+    requestedChannelIDs.insert(channelID)
+    guard entries[channelID]?.isLoaded != true, let currentContext = context else { return }
 
     loads.start(for: channelID) { [weak self] in
       await self?.loadChannel(channelID, context: currentContext) ?? true
