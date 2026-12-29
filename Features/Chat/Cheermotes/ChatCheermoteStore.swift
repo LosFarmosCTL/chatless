@@ -27,7 +27,7 @@ final class ChatCheermoteStore {
   private var catalogs: [String: ChannelCheermoteCatalog] = [:]
   private var fetchedAt: [String: Date] = [:]
   private var retryAfter: [String: Date] = [:]
-  private var revision: UInt64 = 0
+  private var diskCheckedChannels: Set<String> = []
   private var inFlight: [String: InFlightTask] = [:]
 
   private static let cacheTTL: TimeInterval = 6 * 60 * 60
@@ -47,10 +47,16 @@ final class ChatCheermoteStore {
     for id in Set(inFlight.keys).subtracting(ids) {
       inFlight.removeValue(forKey: id)?.task.cancel()
     }
-    for id in Set(catalogs.keys).subtracting(ids) {
+    let staleKeys = Set(catalogs.keys)
+      .union(fetchedAt.keys)
+      .union(retryAfter.keys)
+      .union(diskCheckedChannels)
+      .subtracting(ids)
+    for id in staleKeys {
       catalogs[id] = nil
       fetchedAt[id] = nil
       retryAfter[id] = nil
+      diskCheckedChannels.remove(id)
     }
 
     for id in ids {
@@ -74,6 +80,9 @@ final class ChatCheermoteStore {
 
   private func ensureLoaded(for channelID: String) {
     guard inFlight[channelID] == nil else { return }
+    if context == nil, diskCheckedChannels.contains(channelID) {
+      return
+    }
     if let cooldown = retryAfter[channelID], Date.now < cooldown {
       return
     }
@@ -104,13 +113,15 @@ final class ChatCheermoteStore {
     let filename =
       "cheermotes-\(JSONSnapshotDirectory.sanitizedFilenameComponent(channelID)).json"
 
-    if catalogs[channelID] == nil,
+    if !diskCheckedChannels.contains(channelID), catalogs[channelID] == nil {
       let cached = await snapshots.load(CachedCheermoteSnapshot.self, filename: filename)
-    {
       guard !Task.isCancelled else { return }
-      install(cached.cheermotes, for: channelID, fetchedAt: cached.fetchedAt)
-      if Date.now.timeIntervalSince(cached.fetchedAt) < Self.cacheTTL {
-        return
+      diskCheckedChannels.insert(channelID)
+      if let cached {
+        install(cached.cheermotes, for: channelID, fetchedAt: cached.fetchedAt)
+        if Date.now.timeIntervalSince(cached.fetchedAt) < Self.cacheTTL {
+          return
+        }
       }
     }
 
@@ -142,18 +153,17 @@ final class ChatCheermoteStore {
     fetchedAt: Date
   ) {
     self.fetchedAt[channelID] = fetchedAt
-    revision &+= 1
     let catalog = ChannelCheermoteCatalog(
       channelID: channelID,
       cheermotes: cheermotes,
-      revision: revision
+      isComplete: true
     )
 
-    if catalogs[channelID]?.cheermotesByPrefix != catalog.cheermotesByPrefix {
+    if catalogs[channelID]?.cheermotesByPrefix != catalog.cheermotesByPrefix
+      || catalogs[channelID]?.isComplete != catalog.isComplete
+    {
       catalogs[channelID] = catalog
       onUpdate?(catalog)
-    } else if catalogs[channelID] == nil {
-      catalogs[channelID] = catalog
     }
   }
 

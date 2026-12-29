@@ -161,6 +161,7 @@ let project = Project(
       dependencies: [
         .target(name: "TwitchSession"),
         .target(name: "Chat"),
+        .target(name: "ImageLoading"),
         .external(name: "Twitch"),
       ]
     ),

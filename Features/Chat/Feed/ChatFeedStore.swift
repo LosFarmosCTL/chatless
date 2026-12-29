@@ -41,7 +41,7 @@ import Observation
     // Preserve receipt-time interpretation on ordinary live changes. Reconciliation
     // intentionally follows the historical policy agreed in the architecture review.
     for index in messages.indices
-    where messages[index].isProvisional || update.reason == .reconciliation {
+    where messages[index].hasProvisionalEmotes || update.reason == .reconciliation {
       let replacement = makeMessage(messages[index].source)
 
       if messages[index] != replacement {
@@ -56,9 +56,12 @@ import Observation
     let previous = cheermotes
     cheermotes = cheermoteCatalog
 
-    guard previous.cheermotesByPrefix != cheermoteCatalog.cheermotesByPrefix else { return }
+    guard
+      previous.cheermotesByPrefix != cheermoteCatalog.cheermotesByPrefix
+        || previous.isComplete != cheermoteCatalog.isComplete
+    else { return }
 
-    for index in messages.indices where (messages[index].source.bits ?? 0) > 0 {
+    for index in messages.indices where messages[index].hasProvisionalCheermotes {
       let replacement = makeMessage(messages[index].source)
 
       if messages[index] != replacement {

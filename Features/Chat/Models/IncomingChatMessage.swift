@@ -1,22 +1,22 @@
 import Foundation
 import Twitch
 
-public struct ChatReplyContext: Equatable, Sendable {
-  public let parentMessageID: String
-  public let parentUserID: String?
-  public let parentUserLogin: String?
-  public let parentDisplayName: String?
-  public let parentMessageBody: String?
-  public let threadMessageID: String?
+struct ChatReplyContext: Equatable, Sendable {
+  let parentMessageID: String
+  let parentUserID: String?
+  let parentUserLogin: String?
+  let parentDisplayName: String?
+  let parentMessageBody: String?
+  let threadMessageID: String?
 
-  public var parentAuthorName: String {
+  var parentAuthorName: String {
     if let parentDisplayName, !parentDisplayName.isEmpty {
       return parentDisplayName
     }
     return parentUserLogin ?? ""
   }
 
-  public init(
+  init(
     parentMessageID: String,
     parentUserID: String? = nil,
     parentUserLogin: String? = nil,
@@ -33,26 +33,26 @@ public struct ChatReplyContext: Equatable, Sendable {
   }
 }
 
-public enum ChatMessageHighlight: Equatable, Sendable {
+enum ChatMessageHighlight: Equatable, Sendable {
   case highlightedMessage
   case subOnlyBypass
   case customReward(id: String)
 }
 
-public enum ChatMessagePowerUp: Equatable, Sendable {
+enum ChatMessagePowerUp: Equatable, Sendable {
   case gigantifiedEmote
   case messageEffect(animationID: String?)
 }
 
-public struct ChatSharedOrigin: Equatable, Sendable {
-  public let channelID: String
-  public let messageID: String?
-  public let channelLogin: String?
-  public let channelDisplayName: String?
-  public let badges: [ChatBadge]
-  public let isSourceOnly: Bool
+struct ChatSharedOrigin: Equatable, Sendable {
+  let channelID: String
+  let messageID: String?
+  let channelLogin: String?
+  let channelDisplayName: String?
+  let badges: [ChatBadge]
+  let isSourceOnly: Bool
 
-  public init(
+  init(
     channelID: String,
     messageID: String? = nil,
     channelLogin: String? = nil,
@@ -69,46 +69,46 @@ public struct ChatSharedOrigin: Equatable, Sendable {
   }
 }
 
-public struct IncomingChatMessage: Equatable, Identifiable, Sendable {
-  public let id: String
-  public let channelID: String
+struct IncomingChatMessage: Equatable, Identifiable, Sendable {
+  let id: String
+  let channelID: String
 
-  public let authorID: String
-  public let authorLogin: String
-  public let authorDisplayName: String
-  public let authorColorHex: String?
+  let authorID: String
+  let authorLogin: String
+  let authorDisplayName: String
+  let authorColorHex: String?
 
-  public let badges: [ChatBadge]
+  let badges: [ChatBadge]
 
-  public let sentAt: Date?
-  public let rawText: String
-  public let isAction: Bool
+  let sentAt: Date?
+  let rawText: String
+  let isAction: Bool
 
-  public let twitchEmotes: [ChatEmote]
+  let twitchEmotes: [ChatEmote]
 
-  public let reply: ChatReplyContext?
-  public let isFirstMessage: Bool
-  public let isReturningChatter: Bool
-  public let highlight: ChatMessageHighlight?
-  public let powerUp: ChatMessagePowerUp?
-  public let bits: Int?
-  public let sharedOrigin: ChatSharedOrigin?
+  let reply: ChatReplyContext?
+  let isFirstMessage: Bool
+  let isReturningChatter: Bool
+  let highlight: ChatMessageHighlight?
+  let powerUp: ChatMessagePowerUp?
+  let bits: Int?
+  let sharedOrigin: ChatSharedOrigin?
 
-  public var effectiveBadges: [ChatBadge] {
+  var effectiveBadges: [ChatBadge] {
     if let sharedOrigin, !sharedOrigin.badges.isEmpty {
       return sharedOrigin.badges
     }
     return badges
   }
 
-  public var badgeChannelID: String {
+  var badgeChannelID: String {
     if let sharedOrigin, !sharedOrigin.badges.isEmpty {
       return sharedOrigin.channelID
     }
     return channelID
   }
 
-  public init(
+  init(
     id: String,
     channelID: String,
     authorID: String,

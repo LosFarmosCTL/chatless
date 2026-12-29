@@ -1,10 +1,34 @@
 import Emotes
 import Foundation
 
+struct ChatCheermoteOccurrence: Hashable, Sendable {
+  let definition: EmoteDefinition
+  let bits: Int
+  let colorHex: String
+  let rawText: String
+}
+
+enum ChatMessageSegment: Hashable, Sendable {
+  case text(String)
+  case emote(EmoteOccurrence)
+  case cheermote(ChatCheermoteOccurrence)
+  case mention(String)
+  case link(text: String, url: URL)
+}
+
+struct ParsedChatMessageContent: Hashable, Sendable {
+  let segments: [ChatMessageSegment]
+  let inlineEmoteDefinitions: [EmoteDefinition]
+  let gigantifiedEmote: EmoteDefinition?
+  let mentionedLogins: Set<String>
+  let links: [URL]
+}
+
 struct ChatMessage: Equatable, Identifiable, Sendable {
   let source: IncomingChatMessage
   let content: ParsedChatMessageContent
-  let isProvisional: Bool
+  let hasProvisionalEmotes: Bool
+  let hasProvisionalCheermotes: Bool
 
   var id: String { source.id }
 
@@ -82,7 +106,8 @@ struct ChatMessage: Equatable, Identifiable, Sendable {
     parser: ChatMessageParser
   ) {
     self.source = source
-    self.isProvisional = !catalog.isComplete
+    self.hasProvisionalEmotes = !catalog.isComplete
+    self.hasProvisionalCheermotes = (source.bits ?? 0) > 0 && !cheermotes.isComplete
     self.content = parser.parse(
       source: source,
       emoteCatalog: catalog,

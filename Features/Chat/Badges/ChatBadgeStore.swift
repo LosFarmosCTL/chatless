@@ -49,14 +49,20 @@ final class ChatBadgeStore {
     cancelAllTasks()
   }
 
-  func syncChannels(_ ids: Set<String>) {
+  func syncChannels(_ ids: Set<String>, retainedSourceIDs: Set<String> = []) {
     savedChannelIDs = ids
+    sourceChannelIDs = retainedSourceIDs
 
     let retained = ids.union(sourceChannelIDs)
     for id in Set(inFlightChannels.keys).subtracting(retained) {
       inFlightChannels.removeValue(forKey: id)?.task.cancel()
     }
-    for id in Set(channelBoxes.keys).subtracting(retained) {
+    let staleKeys = Set(channelBoxes.keys)
+      .union(channelFetchedAt.keys)
+      .union(channelRetryAfter.keys)
+      .union(diskCheckedChannels)
+      .subtracting(retained)
+    for id in staleKeys {
       channelBoxes[id] = nil
       channelFetchedAt[id] = nil
       channelRetryAfter[id] = nil
@@ -70,11 +76,11 @@ final class ChatBadgeStore {
     }
   }
 
-  func apply(context: TwitchClientStore.Context?) {
+  func apply(context: TwitchClientStore.Context?, retainedSourceIDs: Set<String> = []) {
     guard self.context?.id != context?.id else { return }
 
     cancelAllTasks()
-    sourceChannelIDs.removeAll()
+    sourceChannelIDs = retainedSourceIDs
     globalRetryAfter = nil
     channelRetryAfter.removeAll()
     self.context = context
@@ -83,7 +89,7 @@ final class ChatBadgeStore {
 
     ensureGlobalLoaded()
 
-    for id in savedChannelIDs {
+    for id in savedChannelIDs.union(sourceChannelIDs) {
       ensureChannelLoaded(for: id)
     }
   }

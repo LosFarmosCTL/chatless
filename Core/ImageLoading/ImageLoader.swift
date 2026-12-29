@@ -12,14 +12,14 @@ public enum ImageLoadState {
 @MainActor
 @Observable private final class ImageLoadSignal {
   var revision: UInt64 = 0
-  var didFail = false
   @ObservationIgnored var isLoading = false
-  @ObservationIgnored var retryAfter: Date?
+  @ObservationIgnored var didFail = false
+  @ObservationIgnored var retryTask: Task<Void, Never>?
 }
 
 @MainActor
 @Observable public final class ImageLoader {
-  private static let retryCooldown: TimeInterval = 30
+  private static let retryCooldown: Duration = .seconds(30)
 
   @ObservationIgnored private let imageCache: SDImageCache
   @ObservationIgnored private let imageManager: SDWebImageManager
@@ -43,6 +43,12 @@ public enum ImageLoadState {
     imageManager = SDWebImageManager(cache: imageCache, loader: downloader)
   }
 
+  isolated deinit {
+    for signal in signals.values {
+      signal.retryTask?.cancel()
+    }
+  }
+
   public func state(for url: URL) -> ImageLoadState {
     if let cached = cachedImage(for: url) {
       return .loaded(cached)
@@ -52,12 +58,6 @@ public enum ImageLoadState {
     _ = signal.revision
 
     if signal.didFail {
-      if let retryAfter = signal.retryAfter, Date.now >= retryAfter, !signal.isLoading {
-        signal.didFail = false
-        signal.retryAfter = nil
-        load(url, signal: signal)
-        return .loading
-      }
       return .failed
     }
 
@@ -79,9 +79,11 @@ public enum ImageLoadState {
     let signal = signals[url] ?? makeSignal(for: url)
     guard !signal.isLoading else { return }
 
+    signal.retryTask?.cancel()
+    signal.retryTask = nil
     imageManager.removeFailedURL(url)
     signal.didFail = false
-    signal.retryAfter = nil
+    signal.revision &+= 1
     load(url, signal: signal)
   }
 
@@ -89,8 +91,10 @@ public enum ImageLoadState {
     imageManager.removeAllFailedURLs()
 
     for (url, signal) in signals where signal.didFail && !signal.isLoading {
+      signal.retryTask?.cancel()
+      signal.retryTask = nil
       signal.didFail = false
-      signal.retryAfter = nil
+      signal.revision &+= 1
       load(url, signal: signal)
     }
   }
@@ -133,16 +137,35 @@ public enum ImageLoadState {
         signal.isLoading = false
 
         if error == nil, image != nil {
+          signal.retryTask?.cancel()
+          signal.retryTask = nil
           signal.didFail = false
-          signal.retryAfter = nil
           self.signals.removeValue(forKey: url)
         } else {
           signal.didFail = true
-          signal.retryAfter = Date.now.addingTimeInterval(Self.retryCooldown)
+          self.scheduleFailureExpiry(for: url, signal: signal)
         }
 
         signal.revision &+= 1
       }
+    }
+  }
+
+  private func scheduleFailureExpiry(for url: URL, signal: ImageLoadSignal) {
+    signal.retryTask?.cancel()
+    signal.retryTask = Task { [weak self, weak signal] in
+      do {
+        try await Task.sleep(for: Self.retryCooldown)
+      } catch {
+        return
+      }
+
+      guard let self, let signal, self.signals[url] === signal, !signal.isLoading else { return }
+
+      signal.retryTask = nil
+      signal.didFail = false
+      self.signals.removeValue(forKey: url)
+      signal.revision &+= 1
     }
   }
 }

@@ -99,19 +99,19 @@ struct ChatCheermoteMatch: Hashable, Sendable {
 struct ChannelCheermoteCatalog: Equatable, Sendable {
   let channelID: String
   let cheermotesByPrefix: [String: ChatCheermote]
-  let revision: UInt64
+  let isComplete: Bool
 
   init(
     channelID: String,
     cheermotes: [ChatCheermote] = [],
-    revision: UInt64 = 0
+    isComplete: Bool = false
   ) {
     self.channelID = channelID
     self.cheermotesByPrefix = Dictionary(
       cheermotes.map { ($0.lowercasedPrefix, $0) },
       uniquingKeysWith: { first, _ in first }
     )
-    self.revision = revision
+    self.isComplete = isComplete
   }
 
   var isEmpty: Bool { cheermotesByPrefix.isEmpty }

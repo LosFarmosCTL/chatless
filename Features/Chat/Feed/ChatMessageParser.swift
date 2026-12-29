@@ -1,34 +1,9 @@
 import Emotes
 import Foundation
 
-struct ChatCheermoteOccurrence: Hashable, Sendable {
-  let definition: EmoteDefinition
-  let bits: Int
-  let colorHex: String
-  let rawText: String
-}
-
-enum ChatMessageSegment: Hashable, Sendable {
-  case text(String)
-  case emote(EmoteOccurrence)
-  case cheermote(ChatCheermoteOccurrence)
-  case mention(String)
-  case link(text: String, url: URL)
-}
-
-struct ParsedChatMessageContent: Hashable, Sendable {
-  let segments: [ChatMessageSegment]
-  let inlineEmoteDefinitions: [EmoteDefinition]
-  let gigantifiedEmote: EmoteDefinition?
-  let mentionedLogins: Set<String>
-  let links: [URL]
-}
-
 @MainActor
 struct ChatMessageParser {
   private struct ParseState {
-    var remainingBits: Int
-    let cheermoteCatalog: ChannelCheermoteCatalog
     var segments: [ChatMessageSegment] = []
     var mentionedLogins: Set<String> = []
     var links: [URL] = []
@@ -49,6 +24,11 @@ struct ChatMessageParser {
   )
   private let emoteParser = EmoteMessageParser()
 
+  private enum PreEmoteChunk {
+    case fragment(EmoteSourceFragment)
+    case cheermote(ChatCheermoteOccurrence)
+  }
+
   func parse(
     source: IncomingChatMessage,
     emoteCatalog: ChannelEmoteCatalog,
@@ -59,24 +39,43 @@ struct ChatMessageParser {
       for: source.powerUp,
       from: &fragments
     )
-    let parsedEmotes = emoteParser.parse(fragments: fragments, catalog: emoteCatalog)
-    var state = ParseState(
-      remainingBits: cheermoteCatalog.isEmpty ? 0 : max(source.bits ?? 0, 0),
+    var remainingBits = cheermoteCatalog.isEmpty ? 0 : max(source.bits ?? 0, 0)
+    let chunks = extractCheermotes(
+      from: fragments,
+      remainingBits: &remainingBits,
       cheermoteCatalog: cheermoteCatalog
     )
+    var state = ParseState()
 
     if let replyLogin = source.reply?.parentUserLogin?.lowercased(), !replyLogin.isEmpty {
       state.mentionedLogins.insert(replyLogin)
     }
 
-    for segment in parsedEmotes.segments {
-      switch segment {
-      case .emote(let occurrence):
-        state.segments.append(.emote(occurrence))
-      case .text(let value):
-        parseTextSegment(value, into: &state)
+    var pendingFragments: [EmoteSourceFragment] = []
+    func flushPendingFragments() {
+      guard !pendingFragments.isEmpty else { return }
+      let parsedEmotes = emoteParser.parse(fragments: pendingFragments, catalog: emoteCatalog)
+      pendingFragments.removeAll(keepingCapacity: true)
+      for segment in parsedEmotes.segments {
+        switch segment {
+        case .emote(let occurrence):
+          state.segments.append(.emote(occurrence))
+        case .text(let value):
+          parseTextSegment(value, into: &state)
+        }
       }
     }
+
+    for chunk in chunks {
+      switch chunk {
+      case .fragment(let fragment):
+        pendingFragments.append(fragment)
+      case .cheermote(let cheermote):
+        flushPendingFragments()
+        state.segments.append(.cheermote(cheermote))
+      }
+    }
+    flushPendingFragments()
 
     let inlineDefinitions = collectInlineDefinitions(from: state.segments)
     let uniqueLinks = deduplicate(state.links)
@@ -172,23 +171,9 @@ struct ChatMessageParser {
   }
 
   private func parseNonLinkText(_ text: String, into state: inout ParseState) {
-    guard let first = text.first else { return }
-
-    var start = text.startIndex
-    var isWhitespace = first.isWhitespace
-    var index = text.index(after: start)
-
-    while index < text.endIndex {
-      let nextIsWhitespace = text[index].isWhitespace
-      if nextIsWhitespace != isWhitespace {
-        appendToken(String(text[start..<index]), isWhitespace: isWhitespace, into: &state)
-        start = index
-        isWhitespace = nextIsWhitespace
-      }
-      index = text.index(after: index)
+    tokenizeWhitespace(in: text) { token, isWhitespace in
+      appendToken(token, isWhitespace: isWhitespace, into: &state)
     }
-
-    appendToken(String(text[start...]), isWhitespace: isWhitespace, into: &state)
   }
 
   private func appendToken(
@@ -198,24 +183,6 @@ struct ChatMessageParser {
   ) {
     guard !isWhitespace else {
       state.appendPlainText(token)
-      return
-    }
-
-    if state.remainingBits > 0,
-      let match = state.cheermoteCatalog.match(token: token),
-      match.bits <= state.remainingBits
-    {
-      state.remainingBits -= match.bits
-      state.segments.append(
-        .cheermote(
-          ChatCheermoteOccurrence(
-            definition: match.emoteDefinition,
-            bits: match.bits,
-            colorHex: match.tier.colorHex,
-            rawText: token
-          )
-        )
-      )
       return
     }
 
@@ -260,6 +227,93 @@ struct ChatMessageParser {
 }
 
 extension ChatMessageParser {
+  private func extractCheermotes(
+    from fragments: [EmoteSourceFragment],
+    remainingBits: inout Int,
+    cheermoteCatalog: ChannelCheermoteCatalog
+  ) -> [PreEmoteChunk] {
+    guard remainingBits > 0, !cheermoteCatalog.isEmpty else {
+      return fragments.map(PreEmoteChunk.fragment)
+    }
+
+    var chunks: [PreEmoteChunk] = []
+    for fragment in fragments {
+      switch fragment {
+      case .twitchEmote:
+        chunks.append(.fragment(fragment))
+      case .text(let text):
+        splitCheermotes(
+          in: text,
+          remainingBits: &remainingBits,
+          cheermoteCatalog: cheermoteCatalog,
+          into: &chunks
+        )
+      }
+    }
+    return chunks
+  }
+
+  private func splitCheermotes(
+    in text: String,
+    remainingBits: inout Int,
+    cheermoteCatalog: ChannelCheermoteCatalog,
+    into chunks: inout [PreEmoteChunk]
+  ) {
+    var buffer = ""
+    tokenizeWhitespace(in: text) { token, isWhitespace in
+      if !isWhitespace,
+        remainingBits > 0,
+        let match = cheermoteCatalog.match(token: token),
+        match.bits <= remainingBits
+      {
+        if !buffer.isEmpty {
+          chunks.append(.fragment(.text(buffer)))
+          buffer.removeAll(keepingCapacity: true)
+        }
+        remainingBits -= match.bits
+        chunks.append(
+          .cheermote(
+            ChatCheermoteOccurrence(
+              definition: match.emoteDefinition,
+              bits: match.bits,
+              colorHex: match.tier.colorHex,
+              rawText: token
+            )
+          )
+        )
+      } else {
+        buffer.append(token)
+      }
+    }
+
+    if !buffer.isEmpty {
+      chunks.append(.fragment(.text(buffer)))
+    }
+  }
+
+  private func tokenizeWhitespace(
+    in text: String,
+    visit: (String, Bool) -> Void
+  ) {
+    guard let first = text.first else { return }
+
+    var start = text.startIndex
+    var isWhitespace = first.isWhitespace
+    var index = text.index(after: start)
+
+    while index < text.endIndex {
+      let nextIsWhitespace = text[index].isWhitespace
+      if nextIsWhitespace != isWhitespace {
+        visit(String(text[start..<index]), isWhitespace)
+        start = index
+        isWhitespace = nextIsWhitespace
+      }
+      index = text.index(after: index)
+    }
+
+    visit(String(text[start...]), isWhitespace)
+  }
+
   private func trimTrailingWhitespaceAroundRemovedFragment(
     _ fragments: inout [EmoteSourceFragment],
     index: Int
