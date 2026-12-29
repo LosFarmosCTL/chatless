@@ -102,7 +102,8 @@ let project = Project(
     .module(
       name: "Emotes",
       bundleId: "app.chatless.Chatless.Emotes",
-      sources: ["Core/Emotes/**/*.swift"]
+      sources: ["Core/Emotes/**/*.swift"],
+      includeShared: false
     ),
     .module(
       name: "EmoteRendering",

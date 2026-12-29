@@ -1,13 +1,6 @@
 import Foundation
-import Shared
 import Twitch
 import TwitchSession
-
-private struct CachedCheermoteSnapshot: Codable, Sendable {
-  let channelID: String
-  let cheermotes: [ChatCheermote]
-  let fetchedAt: Date
-}
 
 @MainActor
 final class ChatCheermoteStore {
@@ -18,16 +11,11 @@ final class ChatCheermoteStore {
 
   var onUpdate: ((ChannelCheermoteCatalog) -> Void)?
 
-  private let snapshots = JSONSnapshotStore(
-    subdirectory: "ChatCheermotes",
-    byteLimit: 8 * 1_024 * 1_024
-  )
   private var context: TwitchClientStore.Context?
   private var savedChannelIDs: Set<String> = []
   private var catalogs: [String: ChannelCheermoteCatalog] = [:]
   private var fetchedAt: [String: Date] = [:]
   private var retryAfter: [String: Date] = [:]
-  private var diskCheckedChannels: Set<String> = []
   private var inFlight: [String: InFlightTask] = [:]
 
   private static let cacheTTL: TimeInterval = 6 * 60 * 60
@@ -50,13 +38,11 @@ final class ChatCheermoteStore {
     let staleKeys = Set(catalogs.keys)
       .union(fetchedAt.keys)
       .union(retryAfter.keys)
-      .union(diskCheckedChannels)
       .subtracting(ids)
     for id in staleKeys {
       catalogs[id] = nil
       fetchedAt[id] = nil
       retryAfter[id] = nil
-      diskCheckedChannels.remove(id)
     }
 
     for id in ids {
@@ -79,10 +65,7 @@ final class ChatCheermoteStore {
   }
 
   private func ensureLoaded(for channelID: String) {
-    guard inFlight[channelID] == nil else { return }
-    if context == nil, diskCheckedChannels.contains(channelID) {
-      return
-    }
+    guard let currentContext = context, inFlight[channelID] == nil else { return }
     if let cooldown = retryAfter[channelID], Date.now < cooldown {
       return
     }
@@ -93,7 +76,6 @@ final class ChatCheermoteStore {
       return
     }
 
-    let currentContext = context
     let token = UUID()
     let task = Task { [weak self] in
       defer {
@@ -108,39 +90,16 @@ final class ChatCheermoteStore {
 
   private func loadCheermotes(
     for channelID: String,
-    context currentContext: TwitchClientStore.Context?
+    context currentContext: TwitchClientStore.Context
   ) async {
-    let filename =
-      "cheermotes-\(JSONSnapshotDirectory.sanitizedFilenameComponent(channelID)).json"
-
-    if !diskCheckedChannels.contains(channelID), catalogs[channelID] == nil {
-      let cached = await snapshots.load(CachedCheermoteSnapshot.self, filename: filename)
-      guard !Task.isCancelled else { return }
-      diskCheckedChannels.insert(channelID)
-      if let cached {
-        install(cached.cheermotes, for: channelID, fetchedAt: cached.fetchedAt)
-        if Date.now.timeIntervalSince(cached.fetchedAt) < Self.cacheTTL {
-          return
-        }
-      }
-    }
-
-    guard let currentContext, context?.id == currentContext.id else { return }
-
     do {
       let cheermotes = try await currentContext.client.helix(
         for: .getCheermotes(broadcasterID: channelID)
       ).value
       guard !Task.isCancelled, context?.id == currentContext.id else { return }
 
-      let mapped = cheermotes.map(ChatCheermote.init(cheermote:))
-      let now = Date.now
       retryAfter[channelID] = nil
-      install(mapped, for: channelID, fetchedAt: now)
-      await snapshots.save(
-        CachedCheermoteSnapshot(channelID: channelID, cheermotes: mapped, fetchedAt: now),
-        filename: filename
-      )
+      install(cheermotes.map(ChatCheermote.init(cheermote:)), for: channelID, fetchedAt: .now)
     } catch {
       guard !Task.isCancelled else { return }
       retryAfter[channelID] = Date.now.addingTimeInterval(Self.failureCooldown)
