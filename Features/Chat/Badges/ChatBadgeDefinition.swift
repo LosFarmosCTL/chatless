@@ -15,7 +15,6 @@ struct ChatBadgeDefinition: Hashable, Identifiable, Sendable {
   let imageURL1x: URL
   let imageURL2x: URL
   let imageURL4x: URL
-  let clickAction: String?
   let clickURL: URL?
 
   var id: String { "\(setID)/\(version)" }
@@ -24,48 +23,21 @@ struct ChatBadgeDefinition: Hashable, Identifiable, Sendable {
     ChatBadgeKey(setID: setID, version: version)
   }
 
-  init(
-    setID: String,
-    version: String,
-    title: String,
-    description: String,
-    imageURL1x: URL,
-    imageURL2x: URL,
-    imageURL4x: URL,
-    clickAction: String? = nil,
-    clickURL: URL? = nil
-  ) {
-    self.setID = setID
-    self.version = version
-    self.title = title
-    self.description = description
-    self.imageURL1x = imageURL1x
-    self.imageURL2x = imageURL2x
-    self.imageURL4x = imageURL4x
-    self.clickAction = clickAction
-    self.clickURL = clickURL
-  }
-
   init(setID: String, badge: Twitch.Badge) {
-    let parsedURL: URL? = badge.clickURL.flatMap { raw in
+    self.setID = setID
+    self.version = badge.id
+    self.title = badge.title
+    self.description = badge.description
+    self.imageURL1x = badge.images.url1x
+    self.imageURL2x = badge.images.url2x
+    self.imageURL4x = badge.images.url4x
+    self.clickURL = badge.clickURL.flatMap { raw in
       guard let url = URL(string: raw),
         let scheme = url.scheme?.lowercased(),
         scheme == "http" || scheme == "https"
       else { return nil }
       return url
     }
-
-    self.init(
-      setID: setID,
-      version: badge.id,
-      title: badge.title,
-      description: badge.description,
-      imageURL1x: badge.images.url1x,
-      imageURL2x: badge.images.url2x,
-      imageURL4x: badge.images.url4x,
-      clickAction: badge.clickAction,
-      clickURL: parsedURL
-    )
   }
 
   func imageURL(for displayScale: CGFloat) -> URL {

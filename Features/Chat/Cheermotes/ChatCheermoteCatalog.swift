@@ -9,20 +9,6 @@ struct ChatCheermoteTier: Hashable, Sendable {
   let darkVariants: [EmoteAssetVariant]
   let lightVariants: [EmoteAssetVariant]
 
-  init(
-    id: String,
-    minBits: Int,
-    colorHex: String,
-    darkVariants: [EmoteAssetVariant],
-    lightVariants: [EmoteAssetVariant]
-  ) {
-    self.id = id
-    self.minBits = minBits
-    self.colorHex = colorHex
-    self.darkVariants = darkVariants
-    self.lightVariants = lightVariants
-  }
-
   init(tier: Twitch.CheermoteTier) {
     self.id = tier.id
     self.minBits = tier.minBits
@@ -125,19 +111,14 @@ struct ChannelCheermoteCatalog: Equatable, Sendable {
     return ChatCheermoteMatch(cheermote: cheermote, tier: tier, bits: bits)
   }
 
+  private static let tokenRegex = /(.*[^0-9])([1-9][0-9]*)/
+
   func match(token: String) -> ChatCheermoteMatch? {
     guard !cheermotesByPrefix.isEmpty,
-      let digitStart = token.lastIndex(where: { !$0.isASCII || !$0.isNumber })
+      let match = token.wholeMatch(of: Self.tokenRegex),
+      let bits = Int(match.2)
     else { return nil }
 
-    let prefixEnd = token.index(after: digitStart)
-    guard prefixEnd < token.endIndex else { return nil }
-
-    let prefix = String(token[..<prefixEnd])
-    let digits = String(token[prefixEnd...])
-
-    guard digits.first != "0", let bits = Int(digits), bits > 0 else { return nil }
-
-    return resolve(prefix: prefix, bits: bits)
+    return resolve(prefix: String(match.1), bits: bits)
   }
 }
