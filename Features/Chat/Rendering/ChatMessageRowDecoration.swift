@@ -6,6 +6,7 @@ struct ChatMessageRowDecoration {
     let systemImage: String
     let label: LocalizedStringResource
     let tint: Color
+    let rowAccent: (opacity: Double, priority: Int)?
   }
 
   let accentColor: Color?
@@ -17,11 +18,11 @@ struct ChatMessageRowDecoration {
     isMentioningCurrentUser: Bool,
     isReplyTarget: Bool = false
   ) {
-    let source = message.source
-    self.callouts = Self.makeCallouts(source: source)
+    let callouts = Self.makeCallouts(source: message.source)
+    self.callouts = callouts
 
     let styling = Self.resolveRowStyling(
-      source: source,
+      callouts: callouts,
       isMentioningCurrentUser: isMentioningCurrentUser,
       isReplyTarget: isReplyTarget
     )
@@ -66,7 +67,8 @@ struct ChatMessageRowDecoration {
           id: "message-effect",
           systemImage: "wand.and.stars",
           label: "Message Effect",
-          tint: effectAccentColor(for: source.powerUp)
+          tint: effectAccentColor(for: source.powerUp),
+          rowAccent: (opacity: 0.11, priority: 4)
         )
       )
     }
@@ -76,7 +78,8 @@ struct ChatMessageRowDecoration {
           id: "bits",
           systemImage: "diamond.fill",
           label: "\(bits) Bits",
-          tint: .purple
+          tint: .purple,
+          rowAccent: (opacity: 0.07, priority: 1)
         )
       )
     }
@@ -90,7 +93,8 @@ struct ChatMessageRowDecoration {
         id: "first-message",
         systemImage: "sparkles",
         label: "First Time Chatter",
-        tint: .pink
+        tint: .pink,
+        rowAccent: (opacity: 0.09, priority: 2)
       )
     }
     if source.isReturningChatter {
@@ -98,7 +102,8 @@ struct ChatMessageRowDecoration {
         id: "returning-chatter",
         systemImage: "arrow.uturn.backward.circle",
         label: "Returning Chatter",
-        tint: .teal
+        tint: .teal,
+        rowAccent: nil
       )
     }
     return nil
@@ -111,21 +116,24 @@ struct ChatMessageRowDecoration {
         id: "highlighted",
         systemImage: "sparkle",
         label: "Highlighted Message",
-        tint: .purple
+        tint: .purple,
+        rowAccent: (opacity: 0.12, priority: 5)
       )
     case .subOnlyBypass:
       CalloutItem(
         id: "sub-only-bypass",
         systemImage: "star.circle",
         label: "Sent via Channel Points",
-        tint: .indigo
+        tint: .indigo,
+        rowAccent: (opacity: 0.08, priority: 3)
       )
     case .customReward:
       CalloutItem(
         id: "custom-reward",
         systemImage: "gift",
         label: "Channel Points Redemption",
-        tint: .indigo
+        tint: .indigo,
+        rowAccent: (opacity: 0.08, priority: 3)
       )
     case nil:
       nil
@@ -133,7 +141,7 @@ struct ChatMessageRowDecoration {
   }
 
   private static func resolveRowStyling(
-    source: IncomingChatMessage,
+    callouts: [CalloutItem],
     isMentioningCurrentUser: Bool,
     isReplyTarget: Bool
   ) -> (accent: Color?, background: Color) {
@@ -143,21 +151,12 @@ struct ChatMessageRowDecoration {
     if isMentioningCurrentUser {
       return (.red, .red.opacity(0.11))
     }
-    if source.highlight == .highlightedMessage {
-      return (.purple, .purple.opacity(0.12))
-    }
-    if case .messageEffect = source.powerUp {
-      let color = effectAccentColor(for: source.powerUp)
-      return (color, color.opacity(0.11))
-    }
-    if source.highlight != nil {
-      return (.indigo, .indigo.opacity(0.08))
-    }
-    if source.isFirstMessage {
-      return (.pink, .pink.opacity(0.09))
-    }
-    if (source.bits ?? 0) > 0 {
-      return (.purple, .purple.opacity(0.07))
+    if let best =
+      callouts
+      .compactMap({ item in item.rowAccent.map { (tint: item.tint, $0.opacity, $0.priority) } })
+      .max(by: { $0.2 < $1.2 })
+    {
+      return (best.tint, best.tint.opacity(best.1))
     }
     return (nil, .clear)
   }
@@ -165,15 +164,11 @@ struct ChatMessageRowDecoration {
   private static func effectAccentColor(for powerUp: ChatMessagePowerUp?) -> Color {
     guard case .messageEffect(let animationID) = powerUp else { return .purple }
 
-    switch animationID {
-    case "simmer":
-      return .orange
-    case "rainbow-eclipse":
-      return .pink
-    case "cosmic-abyss":
-      return .indigo
-    default:
-      return .purple
+    return switch animationID {
+    case "simmer": .orange
+    case "rainbow-eclipse": .pink
+    case "cosmic-abyss": .indigo
+    default: .purple
     }
   }
 }
